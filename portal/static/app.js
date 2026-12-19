@@ -275,9 +275,10 @@ function loadSnapshot(snap) {
 
 function connect() {
   const conn = $("conn"), label = $("conn-label");
+  const setConn = (cls, text) => { if (conn) conn.className = cls; if (label) label.textContent = text; };
   const es = new EventSource("/events");
-  es.addEventListener("open", () => { conn.className = "conn conn-on"; label.textContent = "live"; });
-  es.addEventListener("error", () => { conn.className = "conn conn-off"; label.textContent = "reconnecting…"; });
+  es.addEventListener("open", () => setConn("conn conn-on", "live"));
+  es.addEventListener("error", () => setConn("conn conn-off", "reconnecting…"));
   es.addEventListener("snapshot", (e) => { loadSnapshot(JSON.parse(e.data)); });
   es.addEventListener("append", (e) => {
     const ev = JSON.parse(e.data);
