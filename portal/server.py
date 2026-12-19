@@ -90,7 +90,9 @@ def snapshot(repo):
         t.setdefault("events", [])
         for ev in t["events"]:
             ev.setdefault("trace", tid)
-    return {"generated_at": time.time(), "repo": os.path.abspath(repo), "traces": traces}
+    project = _read_json(os.path.join(base, "project.json")) or {}
+    return {"generated_at": time.time(), "repo": os.path.abspath(repo),
+            "project": project, "traces": traces}
 
 
 class Handler(BaseHTTPRequestHandler):

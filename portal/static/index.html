@@ -29,68 +29,84 @@
   <div class="topbar-right"></div>
 </header>
 
-<section class="trace-head">
-  <div class="trace-id" id="trace-id">—</div>
-  <div class="trace-main">
-    <h1 id="trace-summary">Waiting for a trace…</h1>
-    <div class="trace-meta">
-      <span class="branch" id="trace-branch">—</span>
-      <span class="dot-sep">•</span>
-      <span id="trace-acount">0 acceptance criteria</span>
+<div class="shell">
+  <!-- SIDE NAV: workspace -->
+  <aside class="sidebar">
+    <div class="ws">
+      <div class="ws-label">Workspace</div>
+      <div class="ws-name" id="ws-name">—</div>
+      <dl class="ws-rows" id="ws-rows"></dl>
     </div>
-  </div>
-  <div class="trace-status"><span id="status-pill" class="pill pill-idle">idle</span></div>
-</section>
-
-<main class="grid">
-  <!-- LEFT -->
-  <div class="col col-left">
-    <div class="card">
-      <div class="card-h"><h2>Acceptance criteria</h2><span class="card-sub" id="ac-cov">0 / 0 covered</span></div>
-      <ul class="aclist" id="aclist"><li class="empty">No criteria yet.</li></ul>
+    <div class="stories">
+      <div class="stories-h">
+        <span class="stories-label">Stories</span>
+        <span class="stories-count" id="stories-count">0</span>
+      </div>
+      <div class="story-list" id="story-list"><div class="empty">No stories yet.</div></div>
     </div>
+  </aside>
 
-    <div class="card">
-      <div class="card-h"><h2>Commit gate</h2></div>
-      <div class="gate" id="gate">
-        <div class="gate-shield gate-idle" id="gate-shield">⟐</div>
-        <div class="gate-text">
-          <div class="gate-verdict" id="gate-verdict">Fails closed</div>
-          <div class="gate-reason" id="gate-reason">No governed commit yet.</div>
+  <!-- MAIN -->
+  <div class="main">
+    <section class="trace-head">
+      <div class="trace-id" id="trace-id">—</div>
+      <div class="trace-main">
+        <h1 id="trace-summary">Waiting for a trace…</h1>
+        <div class="trace-meta">
+          <span class="branch" id="trace-branch">—</span>
+          <span class="dot-sep">•</span>
+          <span id="trace-acount">0 acceptance criteria</span>
         </div>
       </div>
-    </div>
-  </div>
+      <div class="trace-status"><span id="status-pill" class="pill pill-idle">idle</span></div>
+    </section>
 
-  <!-- CENTER -->
-  <div class="col col-center">
-    <div class="card card-stream">
-      <div class="card-h">
-        <h2>Progress</h2>
-        <span class="card-sub" id="stream-count">0 events</span>
+    <main class="grid">
+      <!-- LEFT -->
+      <div class="col col-left">
+        <div class="card">
+          <div class="card-h"><h2>Acceptance criteria</h2><span class="card-sub" id="ac-cov">0 / 0 covered</span></div>
+          <ul class="aclist" id="aclist"><li class="empty">No criteria yet.</li></ul>
+        </div>
+
+        <div class="card">
+          <div class="card-h"><h2>Commit gate</h2></div>
+          <div class="gate" id="gate">
+            <div class="gate-shield gate-idle" id="gate-shield">⟐</div>
+            <div class="gate-text">
+              <div class="gate-verdict" id="gate-verdict">Fails closed</div>
+              <div class="gate-reason" id="gate-reason">No governed commit yet.</div>
+            </div>
+          </div>
+        </div>
       </div>
-      <div class="activity" id="activity"><div class="empty">Listening on the ASH event stream…</div></div>
-    </div>
+
+      <!-- CENTER -->
+      <div class="col col-center">
+        <div class="card card-stream">
+          <div class="card-h">
+            <h2>Progress</h2>
+            <span class="card-sub" id="stream-count">0 events</span>
+          </div>
+          <div class="activity" id="activity"><div class="empty">Listening on the ASH event stream…</div></div>
+        </div>
+      </div>
+
+      <!-- RIGHT -->
+      <div class="col col-right">
+        <div class="card">
+          <div class="card-h"><h2>Sandbox</h2><span class="card-sub">test execution</span></div>
+          <div class="sandbox" id="sandbox"><div class="empty">No runs yet.</div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-h"><h2>Subagents</h2></div>
+          <div class="agents" id="agents"></div>
+        </div>
+      </div>
+    </main>
   </div>
-
-  <!-- RIGHT -->
-  <div class="col col-right">
-    <div class="card">
-      <div class="card-h"><h2>Sandbox</h2><span class="card-sub">test execution</span></div>
-      <div class="sandbox" id="sandbox"><div class="empty">No runs yet.</div></div>
-    </div>
-
-    <div class="card">
-      <div class="card-h"><h2>Subagents</h2></div>
-      <div class="agents" id="agents"></div>
-    </div>
-  </div>
-</main>
-
-<footer class="foot">
-  <span>One event stream · two renderers (web + Claude Code mod). Git-based evidence — pilot profile.</span>
-  <span id="repo-label"></span>
-</footer>
+</div>
 
 <script src="/static/app.js"></script>
 </body>
