@@ -1,0 +1,22 @@
+{
+  "name": "ncc",
+  "owner": { "name": "ASH — Agentic SDLC Harness" },
+  "description": "ASH marketplace: a lean, governed Claude Code harness for the software lifecycle.",
+  "plugins": [
+    {
+      "name": "ash-base",
+      "source": "./plugins/ash-base",
+      "description": "Always-on base: governance + TDD gates, SessionStart context loader, lifecycle events, and the /sdlc blueprint skill."
+    },
+    {
+      "name": "ash-subagents",
+      "source": "./plugins/ash-subagents",
+      "description": "The seven SDLC subagents: planner, spec-writer, test, build, evaluator, ai-reviewer, maintain."
+    },
+    {
+      "name": "ash-sop-nongxp",
+      "source": "./plugins/ash-sop-nongxp",
+      "description": "Non-GxP SOP pack: the SOX/GDPR control baseline as path-scoped rules."
+    }
+  ]
+}

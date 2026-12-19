@@ -1,0 +1,17 @@
+# build / tooling
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# secrets — never commit
+.env
+*.secret
+gate.key
+*.private.pem
+secrets/
+
+# local runtime (lives in the project repo, not here)
+.ash/events/
+.ash/approval/

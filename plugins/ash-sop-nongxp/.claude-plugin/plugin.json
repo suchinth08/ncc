@@ -1,0 +1,7 @@
+{
+  "name": "ash-sop-nongxp",
+  "version": "0.1.0",
+  "description": "Non-GxP SOP pack — the SOX/GDPR control baseline for the harness, delivered as path-scoped rules that load on demand.",
+  "author": { "name": "ASH" },
+  "keywords": ["sop", "sox", "gdpr", "governance", "ash"]
+}

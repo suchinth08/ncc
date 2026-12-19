@@ -1,0 +1,7 @@
+{
+  "name": "ash-subagents",
+  "version": "0.1.0",
+  "description": "The seven ASH SDLC subagents — planner, spec-writer, test, build, evaluator, ai-reviewer, maintain — wired for a test-first loop with edit-scope separation of duties.",
+  "author": { "name": "ASH" },
+  "keywords": ["sdlc", "subagents", "tdd", "ash"]
+}
