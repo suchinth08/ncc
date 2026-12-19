@@ -1,0 +1,6 @@
+{
+  "name": "ash-harness",
+  "version": "0.1.0",
+  "description": "ASH second renderer — live SDLC lifecycle pane + status line from the .ash event stream",
+  "types": "./types/index.d.ts"
+}
