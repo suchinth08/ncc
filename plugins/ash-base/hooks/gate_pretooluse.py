@@ -9,12 +9,18 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ash_core import trace as T, signing as S, ledger as L  # noqa: E402
+from ash_core import trace as T, signing as S, events as E  # noqa: E402
 
 GATED = re.compile(r"\bgit\s+(commit|push)\b|\bgh\s+pr\s+create\b")
 
+# set once the trace is known, so deny()/allow() can attribute the gate event
+_CTX = {"cwd": None, "tid": ""}
+
 
 def deny(reason):
+    if _CTX["tid"]:
+        E.emit(_CTX["cwd"], _CTX["tid"], "gate", action="commit",
+               decision="deny", reason=reason)
     sys.stderr.write("⛔ " + reason + "\n")
     sys.exit(2)
 
@@ -34,6 +40,7 @@ def main():
 
     cwd = data.get("cwd") or os.getcwd()
     tid = T.trace_id_from_branch(T.current_branch(cwd))
+    _CTX["cwd"], _CTX["tid"] = cwd, tid
     if not tid:
         deny("ASH gate: no Trace ID on this branch. Commits must be on an "
              "ash/<TRACE-ID>/... branch minted from the Jira story.")
@@ -51,10 +58,8 @@ def main():
         deny(f"ASH gate: approval token signature invalid for {tid} "
              f"(tampered, or ASH_GATE_KEY not set/incorrect).")
 
-    try:
-        L.append_event(cwd, tid, {"type": "gate_pass", "action": "commit/push"})
-    except Exception:
-        pass
+    E.emit(cwd, tid, "gate", action="commit", decision="pass",
+           reason="signed spec-approved token verified")
     allow()
 
 

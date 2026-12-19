@@ -21,6 +21,12 @@
         "hooks": [
           { "type": "command", "command": "python", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/tdd_guard.py"], "timeout": 15 }
         ]
+      },
+      {
+        "matcher": "Task",
+        "hooks": [
+          { "type": "command", "command": "python", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/subagent_pre.py"], "timeout": 10 }
+        ]
       }
     ],
     "PostToolUse": [

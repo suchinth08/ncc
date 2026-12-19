@@ -1,13 +1,68 @@
 #!/usr/bin/env python3
-"""PostToolUse hook: append a lean lifecycle event (tool name + session) to
-the event stream. This is the single feed the control tower and the live
-portal/mod visualization read. No payloads, no PII."""
+"""PostToolUse hook: turn completed tool calls into canonical lifecycle events
+(see portal/EVENTS.md). This is the deterministic backbone of the live stream —
+it fires on real tool activity, so a genuine Claude Code run populates the same
+panels the demo does, with no reliance on the model remembering to log.
+
+  - Task  finished  -> subagent + phase `done`
+  - Bash  test run  -> `test_run` (+ `coverage` for AC ids in the output)
+  - Bash  git commit -> `commit`
+
+No payloads, no PII — counts, ids, and short messages only."""
 import json
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ash_core import trace as T, ledger as L  # noqa: E402
+from ash_core import events as E, trace as T, ledger as L  # noqa: E402
+
+
+def _response_text(data):
+    """Collect printable text from a PostToolUse tool_response (str or dict)."""
+    resp = data.get("tool_response")
+    if isinstance(resp, str):
+        return resp
+    if isinstance(resp, dict):
+        parts = []
+        for k in ("stdout", "stderr", "output", "content", "result"):
+            v = resp.get(k)
+            if isinstance(v, str):
+                parts.append(v)
+        return "\n".join(parts)
+    return ""
+
+
+def _handle_task(cwd, tid, tool_input):
+    agent = (tool_input.get("subagent_type") or "").strip()
+    phase = E.PHASE_FOR_AGENT.get(agent)
+    if not phase:
+        return
+    E.emit(cwd, tid, "subagent", agent=agent, status="done")
+    E.emit(cwd, tid, "phase", name=phase, status="done")
+
+
+def _handle_bash(cwd, tid, tool_input, data):
+    cmd = tool_input.get("command", "") or ""
+    text = _response_text(data)
+
+    if E.is_test_command(cmd):
+        summary = E.parse_test_summary(text)
+        if summary:
+            role = os.environ.get("ASH_ROLE", "")
+            kind = E.classify_kind(role, summary["failed"])
+            E.emit(cwd, tid, "test_run", kind=kind, **summary)
+            if summary["failed"] == 0:
+                led = L.read_ledger(cwd, tid) if tid else None
+                acs = (led or {}).get("acceptance_criteria") if led else None
+                for ac_id in E.covered_acs(text, acs):
+                    E.emit(cwd, tid, "coverage", ac_id=ac_id, covered=True)
+
+    if E.is_commit_command(cmd):
+        parsed = E.parse_commit(text)
+        if parsed:
+            sha, message = parsed
+            E.emit(cwd, tid, "commit", sha=sha,
+                   message=message or E.git_commit_message(cwd))
 
 
 def main():
@@ -17,14 +72,13 @@ def main():
         sys.exit(0)
     cwd = data.get("cwd") or os.getcwd()
     tid = T.trace_id_from_branch(T.current_branch(cwd))
-    event = {
-        "type": "tool_use",
-        "tool": data.get("tool_name", ""),
-        "session": data.get("session_id", ""),
-        "role": os.environ.get("ASH_ROLE", ""),
-    }
+    tool = data.get("tool_name", "") or ""
+    tool_input = data.get("tool_input") or {}
     try:
-        L.append_event(cwd, tid, event)
+        if tool == "Task":
+            _handle_task(cwd, tid, tool_input)
+        elif tool == "Bash":
+            _handle_bash(cwd, tid, tool_input, data)
     except Exception:
         pass
     sys.exit(0)

@@ -134,22 +134,23 @@ same completed / active / pending progress model as the portal.
 demo script or from a real Claude Code run. So the *layout* you see in the demo
 is exactly the layout you get on a live story.
 
-**The content is only as rich as the events the run emits.** Here is the honest
-current state of event emission:
+**The content now fills from real activity, deterministically.** Every event
+the demo shows is emitted by a hook or the Trace Action on a genuine run — no
+reliance on the model remembering to log:
 
-| Event | Emitted today by | Status |
+| Event | Emitted by | Trigger |
 |---|---|---|
-| `trace_minted`, `spec_approved` | the Trace-mint GitHub Action (on Jira → "Ready" / approval) | ✅ wired |
-| `session_start` | `ash-base` SessionStart hook | ✅ wired |
-| `gate` (commit allow/deny) | `ash-base` PreToolUse gate | ✅ wired |
-| `phase`, `subagent`, `test_run`, `coverage`, `commit` | the `/sdlc` orchestration across the subagents | ⏳ **pending wiring** |
+| `trace_minted`, `spec_approved` | Trace-mint GitHub Action | Jira "Ready" / PO approval |
+| `session_start` | ash-base SessionStart hook | session opens on an `ash/<TRACE>/…` branch |
+| `phase`, `subagent` | ash-base Task hooks | each subagent dispatch (start + done) |
+| `test_run`, `coverage` | ash-base PostToolUse hook | each test Bash run (parses summary + AC ids) |
+| `gate` | ash-base commit gate | commit/push — `pass` or `deny` |
+| `commit` | ash-base PostToolUse hook | a successful `git commit` |
 
-So a **live run today** shows the trace mint, the session hydrate, and the
-commit gate decision for real — and it **degrades gracefully**: steps with no
-events yet simply stay pending rather than breaking the view. The per-phase,
-per-subagent, sandbox, and coverage detail you see fully populated in the demo
-depends on instrumenting the subagents to append those events — that is the
-next build (`/sdlc` orchestration), not a change to the portal.
+So a **live run looks the same as the demo**, and it **degrades gracefully**: a
+story stopped at the approval gate shows the phases it reached and leaves the
+rest pending, rather than breaking the view. The `/sdlc` skill drives the
+subagents in order; the events emit themselves as it runs.
 
 **Flow of a live story:**
 

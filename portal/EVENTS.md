@@ -35,12 +35,20 @@ events are mirrored to WORM storage + a telemetry pipeline; the schema is unchan
 
 ## Who writes what (pilot)
 
-- **Trace Action** (`automation/trace_mint.py`) → `trace_minted`, `spec_approved`.
-- **ash-base hooks** → `session_start` (SessionStart), `gate` (PreToolUse commit gate),
-  `tool_use`/events (PostToolUse). See `plugins/ash-base/hooks/`.
-- **Subagents** (`ash-subagents`) → `phase`, `subagent`, `test_run`, `coverage`, `commit`
-  via the shared `ash_core.ledger.append_event` helper.
+All of these are **deterministic** — they fire on real git/tool activity, so a
+genuine Claude Code run fills the stream with no reliance on the model logging
+by hand. See `plugins/ash-base/hooks/` and `ash_core/events.py`.
 
-> The hooks already emit `gate_pass` + tool events today. The richer vocabulary above
-> is what the subagents emit as they are wired; the portal renders whatever is present
-> and degrades gracefully when a field is missing.
+| Event | Writer | Trigger |
+|---|---|---|
+| `trace_minted`, `spec_approved` | Trace Action (`automation/trace_mint.py`) | Jira *Ready* / PO approval |
+| `session_start` | `sessionstart_loader.py` | Claude Code SessionStart on an `ash/<TRACE>/…` branch |
+| `phase`, `subagent` (start) | `subagent_pre.py` | PreToolUse on a `Task` dispatch of an ASH subagent |
+| `phase`, `subagent` (done) | `event_emitter.py` | PostToolUse on that `Task` finishing |
+| `test_run`, `coverage` | `event_emitter.py` | PostToolUse on a test Bash run (parses the summary + AC ids) |
+| `gate` | `gate_pretooluse.py` | PreToolUse commit/push gate — `pass` or `deny` |
+| `commit` | `event_emitter.py` | PostToolUse on a successful `git commit` |
+
+The `/sdlc` skill (ash-base) drives the subagents in order; the events above
+emit themselves as it runs. The portal renders whatever is present and degrades
+gracefully when a run is partial (e.g. a story stopped at the approval gate).

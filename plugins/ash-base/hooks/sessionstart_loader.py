@@ -7,7 +7,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ash_core import trace as T, ledger as L  # noqa: E402
+from ash_core import trace as T, ledger as L, events as E  # noqa: E402
 
 
 def main():
@@ -18,6 +18,10 @@ def main():
     cwd = data.get("cwd") or os.getcwd()
     branch = T.current_branch(cwd)
     tid = T.trace_id_from_branch(branch)
+
+    # mark that a governed session hydrated this trace (lifecycle stream)
+    if tid:
+        E.emit(cwd, tid, "session_start", source=data.get("source", "startup"))
 
     lines = ["# ASH context", f"- branch: {branch or '(none)'}", f"- trace: {tid or '(none)'}"]
     led = L.read_ledger(cwd, tid) if tid else None

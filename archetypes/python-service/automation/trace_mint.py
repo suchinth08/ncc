@@ -40,6 +40,18 @@ def write_json(path: str, data: dict) -> None:
         fh.write("\n")
 
 
+def append_event(repo_root: str, trace: str, event: dict) -> None:
+    """Append one canonical lifecycle event (see portal/EVENTS.md). The Trace
+    Action is the writer of trace_minted / spec_approved."""
+    directory = os.path.join(repo_root, ".ash", "events")
+    os.makedirs(directory, exist_ok=True)
+    event = dict(event)
+    event.setdefault("ts", round(time.time(), 3))
+    event.setdefault("trace", trace)
+    with open(os.path.join(directory, f"{trace}.jsonl"), "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(event, sort_keys=True) + "\n")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Mint an ASH trace + ledger (+ signed approval).")
     ap.add_argument("--jira-key", required=True, help="Jira issue key, e.g. KAN-12")
@@ -79,6 +91,13 @@ def main() -> int:
         write_json(os.path.join(args.repo_root, ".ash", "approval", f"{key}.json"), token)
 
     write_json(os.path.join(args.repo_root, ".ash", "ledger", f"{key}.json"), ledger)
+
+    # mirror the state change onto the lifecycle event stream
+    if args.action == "ready":
+        append_event(args.repo_root, key, {"type": "trace_minted",
+                     "summary": args.summary, "acs": acs})
+    elif args.action == "approve":
+        append_event(args.repo_root, key, {"type": "spec_approved"})
 
     gh_out = os.environ.get("GITHUB_OUTPUT")
     if gh_out:
