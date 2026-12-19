@@ -1,0 +1,7 @@
+{
+  "enabledPlugins": {
+    "ash-base@ncc": true,
+    "ash-subagents@ncc": true,
+    "ash-sop-nongxp@ncc": true
+  }
+}

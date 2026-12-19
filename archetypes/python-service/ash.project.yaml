@@ -1,0 +1,19 @@
+# ASH project manifest — compiles to committed .claude/settings.json.
+# Managed settings (or `claude plugin install`) force-enable + fetch; this file narrows what is active.
+archetype: python-service@0.1.0
+compliance_class: non-gxp            # non-gxp | gxp
+control_baseline: sox-gdpr           # applied regardless of GxP
+sop_pack: ash-sop-nongxp@0.1.0
+connectors: [jira, github]           # pilot: existing SaaS only
+roles:
+  # TDD loop order (test before build); order documents the loop, the gate enforces it
+  developer: [planner, spec-writer, test, build, evaluator, ai-reviewer, maintain]
+  citizen:   [planner, spec-writer, test, build]   # deploy needs a qualified approver
+edit_scope:                          # enforced by ash-base tdd_guard via ASH_ROLE
+  test:  ["tests/**", "spec/**"]
+  build: ["src/**"]
+provisioning:                        # drives /sdlc blueprint + sandbox — deterministic, read not guessed
+  env_required: [JIRA_TOKEN, GITHUB_TOKEN]   # harness uses Claude Code's model; APP_MODEL_* only if the app calls one
+  packages_from: [requirements.txt]
+trace: required
+sandbox: native                      # native (synthetic data) | hardened-fleet (enterprise/PII)

@@ -1,0 +1,18 @@
+{
+  "archetype": "python-service@0.1.0",
+  "compliance_class": "non-gxp",
+  "control_baseline": "sox-gdpr",
+  "edit_scope": {
+    "test": ["tests/**", "spec/**"],
+    "build": ["src/**"]
+  },
+  "trace": {
+    "branch_pattern": "ash/<TRACE-ID>/<slug>",
+    "ledger_dir": ".ash/ledger",
+    "approval_dir": ".ash/approval"
+  },
+  "gates": {
+    "commit_requires_signed_approval": true,
+    "require_red_proof": true
+  }
+}

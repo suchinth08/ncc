@@ -1,0 +1,5 @@
+employee_id,full_name,pay_period,gross_pay,total_deductions,net_pay,currency
+E000,Riley Fox,2026-01-31,4100.00,1230.0,2870.0,USD
+E001,Jordan Lee,2026-01-31,3516.00,1054.8,2461.2,USD
+E002,Casey Kim,2026-01-31,3965.00,1189.5,2775.5,USD
+E999,Bad Row,2026-01-31,NaN,1.00,1.00,USD

@@ -1,0 +1,3 @@
+# Runtime: stdlib only (PV-1). Test + mutation tooling below.
+pytest>=8.0
+mutmut>=2.4

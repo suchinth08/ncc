@@ -1,0 +1,62 @@
+name: ash-trace-mint
+# Mints an ASH trace from a Jira item: seeds the ledger + feature branch, and
+# (on approve) writes an HMAC-signed spec-approval token the commit gate verifies.
+#
+# Triggers:
+#   workflow_dispatch   — manual / testable from the Actions tab.
+#   repository_dispatch — fired by Jira automation (webhook) with a client_payload:
+#       { "jira_key": "KAN-12", "summary": "...", "acceptance": "[\"...\"]", "action": "ready" | "approve" }
+on:
+  workflow_dispatch:
+    inputs:
+      jira_key:
+        description: "Jira issue key (e.g. KAN-12)"
+        required: true
+      summary:
+        description: "Story summary"
+        required: true
+      acceptance:
+        description: 'JSON list of AC texts, e.g. ["AC-01 ...","AC-02 ..."]'
+        required: false
+        default: "[]"
+      action:
+        description: "ready | approve"
+        required: true
+        default: "ready"
+  repository_dispatch:
+    types: [ash-ready, ash-spec-approved]
+
+permissions:
+  contents: write
+
+jobs:
+  mint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Mint trace + ledger (+ signed token on approve)
+        id: mint
+        env:
+          ASH_GATE_KEY: ${{ secrets.ASH_GATE_KEY }}
+        run: |
+          python automation/trace_mint.py \
+            --jira-key   "${{ github.event.inputs.jira_key   || github.event.client_payload.jira_key }}" \
+            --summary    "${{ github.event.inputs.summary     || github.event.client_payload.summary }}" \
+            --acceptance "${{ github.event.inputs.acceptance  || github.event.client_payload.acceptance || '[]' }}" \
+            --action     "${{ github.event.inputs.action      || github.event.client_payload.action || 'ready' }}"
+
+      - name: Commit ledger/token to the feature branch
+        env:
+          KEY: ${{ github.event.inputs.jira_key || github.event.client_payload.jira_key }}
+          BRANCH: ${{ steps.mint.outputs.branch }}
+        run: |
+          git config user.name  "ash-bot"
+          git config user.email "ash-bot@users.noreply.github.com"
+          git checkout -b "$BRANCH" 2>/dev/null || git checkout "$BRANCH"
+          git add .ash/
+          git commit -m "chore(ash): mint ${KEY}" || echo "nothing to commit"
+          git push -u origin "$BRANCH"

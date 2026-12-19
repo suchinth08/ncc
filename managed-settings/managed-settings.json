@@ -1,0 +1,22 @@
+{
+  "_comment": "ASH pilot managed settings — governed enablement of the ncc marketplace + plugins. Deploy to Claude Code's managed-settings path (see README). Do NOT put a real ASH_GATE_KEY here; inject it from your OS/secret manager.",
+  "extraKnownMarketplaces": {
+    "ncc": {
+      "source": {
+        "source": "github",
+        "repo": "suchinth08/ncc"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "ash-base@ncc": true,
+    "ash-subagents@ncc": true,
+    "ash-sop-nongxp@ncc": true
+  },
+  "env": {
+    "ASH_GATE_KEY": "REPLACE_VIA_SECRET_MANAGER"
+  },
+  "permissions": {
+    "defaultMode": "acceptEdits"
+  }
+}
