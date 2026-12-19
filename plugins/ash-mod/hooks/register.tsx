@@ -1,15 +1,29 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
-import type { AshView, AshRun } from '../types'
+import type { AshView, AshStep } from '../types'
 
 /* ASH second renderer. Reads the SAME canonical event stream the Citizen Portal
    reads (.ash/events/<trace>.jsonl + .ash/ledger/*.json) and draws it inside
-   Claude Code: a live Pane + a status-line entry. One stream, two renderers. */
+   Claude Code: a live Pane + a status-line entry. One stream, two renderers.
+
+   Progress model (matches the portal): completed steps stack on top, exactly ONE
+   active step shows its processing traces underneath, pending steps sit below. */
 
 const PANE = 'ash-lifecycle'
-const PHASES = ['plan', 'spec', 'test', 'build', 'evaluate', 'review']
 const AGENTS = ['planner', 'spec-writer', 'test', 'build', 'evaluator', 'ai-reviewer']
+
+const STEP_DEFS: [string, string][] = [
+  ['intake', 'Intake'],
+  ['plan', 'Plan'],
+  ['spec', 'Spec & approval'],
+  ['test', 'Write tests (RED)'],
+  ['build', 'Implement (GREEN)'],
+  ['evaluate', 'Evaluate & regress'],
+  ['review', 'Review'],
+  ['gate', 'Commit gate'],
+  ['ship', 'Ship'],
+]
 
 // In a real project the mod reads the project's own ./.ash. For the pilot demo
 // it falls back to the portal's demo repo so it animates next to the web portal.
@@ -18,46 +32,103 @@ const DEMO_ROOT = 'ncc/portal/.demo-repo'
 
 const EMPTY: AshView = {
   trace: '', summary: '', status: 'idle', branch: '',
-  phases: {}, agents: {}, acsCovered: 0, acsTotal: 0,
-  runs: [], gate: null, committed: false, recent: [], root: '',
+  agents: {}, acsCovered: 0, acsTotal: 0,
+  runs: [], gate: null, committed: false, steps: [], root: '',
 }
 
-const view = atom({ plugin: 'ash-harness', key: 'view' } as const, EMPTY, { shape: 'ash-view-1' })
+const view = atom({ plugin: 'ash-harness', key: 'view' } as const, EMPTY, { shape: 'ash-view-2' })
 
-function labelFor(ev: any): string {
-  switch (ev.type) {
-    case 'trace_minted': return `trace minted · ${ev.summary || ''}`
-    case 'spec_approved': return 'spec approved (signed token)'
-    case 'session_start': return 'session hydrated'
-    case 'phase': return `phase ${ev.name} ${ev.status}`
-    case 'subagent': return `${ev.agent} ${ev.status}`
-    case 'test_run': return `${ev.kind} ${(ev.failed || 0) === 0 ? 'passed' : 'FAILED'} ${ev.passed || 0}/${ev.total || 0}`
-    case 'coverage': return `AC covered ${ev.ac_id}`
-    case 'gate': return `gate ${ev.action} ${ev.decision === 'pass' ? 'allowed' : 'blocked'}`
-    case 'commit': return `commit ${ev.sha || ''}`
-    case 'note': return ev.text || 'note'
-    default: return ev.type
-  }
+type Ctx = {
+  steps: Record<string, AshStep>
+  current: string
+  agents: Record<string, string>
+  runs: any[]
+  gate: { decision: string; reason: string } | null
+  committed: boolean
+  covered: Set<string>
+  status: string
+  summary: string
+  acsTotal: number
 }
 
-function applyEvent(v: AshView, ev: any, covered: Set<string>): void {
+function newCtx(): Ctx {
+  const steps: Record<string, AshStep> = {}
+  for (const [id, label] of STEP_DEFS) steps[id] = { id, label, status: 'pending', summary: '', traces: [] }
+  return { steps, current: '', agents: {}, runs: [], gate: null, committed: false, covered: new Set(), status: 'idle', summary: '', acsTotal: 0 }
+}
+
+function setActive(c: Ctx, id: string) {
+  if (!c.steps[id]) return
+  if (c.steps[id].status !== 'done') c.steps[id].status = 'active'
+  c.current = id
+}
+function trace(c: Ctx, id: string, text: string) {
+  const s = c.steps[id] || c.steps[c.current] || c.steps.intake
+  if (!s || !text) return
+  s.traces.push(text)
+  if (s.traces.length > 10) s.traces.shift()
+}
+
+function applyEvent(c: Ctx, ev: any) {
   switch (ev.type) {
     case 'trace_minted':
-      if (!v.summary) v.summary = ev.summary || ''
-      if (v.status === 'idle') v.status = 'ready'
-      if (Array.isArray(ev.acs)) v.acsTotal = Math.max(v.acsTotal, ev.acs.length)
+      if (!c.summary) c.summary = ev.summary || ''
+      if (c.status === 'idle') c.status = 'ready'
+      if (Array.isArray(ev.acs)) c.acsTotal = Math.max(c.acsTotal, ev.acs.length)
+      setActive(c, 'intake'); trace(c, 'intake', 'trace minted · acceptance criteria seeded')
       break
-    case 'spec_approved': v.status = 'spec_approved'; break
-    case 'phase': v.phases[ev.name] = ev.status; break
-    case 'subagent': v.agents[ev.agent] = ev.status; break
-    case 'test_run': v.runs.push(ev as AshRun); break
-    case 'coverage': if (ev.covered !== false) covered.add(ev.ac_id); break
-    case 'gate': v.gate = { decision: ev.decision, reason: ev.reason || '' }; break
-    case 'commit': v.committed = true; v.status = 'committed'; break
+    case 'session_start':
+      setActive(c, 'intake'); trace(c, 'intake', 'session hydrated · branch → trace → ledger')
+      break
+    case 'phase':
+      if (ev.status === 'start') {
+        if (c.steps.intake!.status === 'active') c.steps.intake!.status = 'done'
+        setActive(c, ev.name)
+        if (ev.note) trace(c, ev.name, ev.note)
+      } else if (ev.status === 'done') {
+        const st = c.steps[ev.name]
+        if (st) st.status = 'done'
+      }
+      break
+    case 'subagent':
+      c.agents[ev.agent] = ev.status
+      trace(c, c.current || 'intake', `${ev.agent} ${ev.status}${ev.note ? ' · ' + ev.note : ''}`)
+      break
+    case 'test_run': {
+      c.runs.push(ev)
+      const ok = (ev.failed || 0) === 0
+      trace(c, c.current || 'build', `${String(ev.kind).toUpperCase()} ${ok ? 'passed' : 'FAILED'} ${ev.passed || 0}/${ev.total || 0} · ${ev.duration_s}s`)
+      const cs = c.steps[c.current]
+      if (cs) cs.summary = `${ev.kind} ${ev.passed || 0}/${ev.total || 0}`
+      break
+    }
+    case 'coverage':
+      if (ev.covered !== false) c.covered.add(ev.ac_id)
+      trace(c, c.current || 'build', `AC covered · ${ev.ac_id}`)
+      break
+    case 'spec_approved':
+      c.status = 'spec_approved'
+      setActive(c, 'spec'); trace(c, 'spec', 'spec approved · signed token minted')
+      c.steps.spec!.summary = 'signed & approved'
+      break
+    case 'gate':
+      c.gate = { decision: ev.decision, reason: ev.reason || '' }
+      setActive(c, 'gate'); trace(c, 'gate', `${ev.action} ${ev.decision === 'pass' ? 'allowed' : 'blocked'}${ev.reason ? ' · ' + ev.reason : ''}`)
+      c.steps.gate!.summary = ev.decision === 'pass' ? 'allowed' : 'blocked'
+      if (ev.decision === 'pass') c.steps.gate!.status = 'done'
+      break
+    case 'commit':
+      c.committed = true; c.status = 'committed'
+      c.steps.gate!.status = 'done'
+      setActive(c, 'ship'); trace(c, 'ship', `commit ${ev.sha || ''} · ${ev.message || ''}`)
+      c.steps.ship!.summary = ev.sha || 'committed'
+      c.steps.ship!.status = 'done'
+      break
+    case 'note':
+      trace(c, c.current || 'intake', ev.text || '')
+      break
     default: break
   }
-  v.recent.push({ type: ev.type, label: labelFor(ev) })
-  if (v.recent.length > 7) v.recent.shift()
 }
 
 function statusText(v: AshView): string {
@@ -68,16 +139,14 @@ function statusText(v: AshView): string {
   return `◆ ASH ${v.trace} · ${v.status} · AC ${v.acsCovered}/${v.acsTotal}${run}${gate}`
 }
 
-const mark = (st: string | undefined) => (st === 'done' ? '✓' : st === 'start' ? '●' : '·')
-
 export const register: Register = (on) => {
   on('session.start', async ($, e, next) => {
     const findRoot = async (): Promise<string> => {
-      for (const c of ['.', DEMO_ROOT]) {
+      for (const cand of ['.', DEMO_ROOT]) {
         try {
-          if (await $.fs.exists(`${c}/.ash/events`)) {
-            const entries = await $.fs.list(`${c}/.ash/events`)
-            if (entries.some((x: any) => x.name.endsWith('.jsonl'))) return c
+          if (await $.fs.exists(`${cand}/.ash/events`)) {
+            const entries = await $.fs.list(`${cand}/.ash/events`)
+            if (entries.some((x: any) => x.name.endsWith('.jsonl'))) return cand
           }
         } catch { /* keep looking */ }
       }
@@ -85,32 +154,40 @@ export const register: Register = (on) => {
     }
 
     const readAsh = async (root: string): Promise<AshView> => {
-      const v: AshView = { ...EMPTY, phases: {}, agents: {}, runs: [], recent: [], gate: null, root }
+      const v: AshView = { ...EMPTY, agents: {}, runs: [], gate: null, steps: [], root }
       if (!root) return v
+      const c = newCtx()
       try {
         for (const f of await $.fs.list(`${root}/.ash/ledger`)) {
           if (!f.name.endsWith('.json')) continue
           const L = JSON.parse(await $.fs.read(`${root}/.ash/ledger/${f.name}`))
           v.trace = L.trace_id || v.trace
-          v.summary = L.summary || v.summary
+          c.summary = L.summary || c.summary
           v.branch = L.branch || v.branch
-          if (L.status) v.status = L.status
-          if (Array.isArray(L.acceptance_criteria)) v.acsTotal = L.acceptance_criteria.length
+          if (L.status) c.status = L.status
+          if (Array.isArray(L.acceptance_criteria)) c.acsTotal = L.acceptance_criteria.length
         }
       } catch { /* no ledger yet */ }
       try {
-        const covered = new Set<string>()
         for (const f of await $.fs.list(`${root}/.ash/events`)) {
           if (!f.name.endsWith('.jsonl')) continue
           const text = await $.fs.read(`${root}/.ash/events/${f.name}`)
           for (const line of text.split('\n')) {
             const s = line.trim()
             if (!s) continue
-            try { applyEvent(v, JSON.parse(s), covered) } catch { /* skip bad line */ }
+            try { applyEvent(c, JSON.parse(s)) } catch { /* skip bad line */ }
           }
         }
-        v.acsCovered = covered.size
       } catch { /* no events yet */ }
+      v.summary = c.summary || v.summary
+      v.status = c.status
+      v.agents = c.agents
+      v.runs = c.runs
+      v.gate = c.gate
+      v.committed = c.committed
+      v.acsTotal = c.acsTotal
+      v.acsCovered = c.covered.size
+      v.steps = STEP_DEFS.map(([id]) => c.steps[id]!)
       return v
     }
 
@@ -135,9 +212,6 @@ export const register: Register = (on) => {
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Text } = $.ui.resolve(e)
     const v = await read($, view)
-    const last = v.runs[v.runs.length - 1]
-    const phaseLine = PHASES.map((p) => `${p} ${mark(v.phases[p])}`).join('   ')
-    const agentLine = AGENTS.map((a) => `${a}${mark(v.agents[a])}`).join('  ')
 
     if (!v.trace) {
       return (
@@ -148,6 +222,11 @@ export const register: Register = (on) => {
       )
     }
 
+    const done = v.steps.filter((s) => s.status === 'done')
+    const active = v.steps.find((s) => s.status === 'active')
+    const pending = v.steps.filter((s) => s.status === 'pending')
+    const agentLine = AGENTS.map((a) => `${a}${v.agents[a] === 'done' ? '✓' : v.agents[a] === 'start' ? '●' : '·'}`).join('  ')
+
     return (
       <Box flexDirection="column" gap={1}>
         <Box flexDirection="column">
@@ -157,31 +236,28 @@ export const register: Register = (on) => {
         </Box>
 
         <Box flexDirection="column">
-          <Text bold>Lifecycle</Text>
-          <Text>{phaseLine}   gate {v.gate ? (v.gate.decision === 'pass' ? '✓' : '✗') : '·'}   ship {v.committed ? '✓' : '·'}</Text>
-        </Box>
+          {/* completed — on top */}
+          {done.map((s) => (
+            <Text key={s.id}>✓ {s.label}{s.summary ? `  —  ${s.summary}` : ''}</Text>
+          ))}
 
-        <Box flexDirection="column">
-          <Text bold>Sandbox</Text>
-          {last
-            ? <Text>{last.kind} {(last.failed || 0) === 0 ? 'PASSED' : 'FAILED'} — {last.passed || 0} passed, {last.failed || 0} failed of {last.total || 0} · {last.duration_s}s</Text>
-            : <Text dimColor>no runs yet</Text>}
-          <Text dimColor>AC coverage {v.acsCovered}/{v.acsTotal}   ·   subagents {agentLine}</Text>
-        </Box>
+          {/* the one active step + its processing traces underneath */}
+          {active && (
+            <Box flexDirection="column">
+              <Text bold>● {active.label}  (processing)</Text>
+              {(active.traces.length ? active.traces.slice(-5) : ['working…']).map((t, i) => (
+                <Text key={'t' + i} dimColor>{'    › ' + t}</Text>
+              ))}
+            </Box>
+          )}
 
-        {v.gate && (
-          <Box flexDirection="column">
-            <Text bold>Commit gate</Text>
-            <Text>{v.gate.decision === 'pass' ? '✓ commit allowed' : '✗ blocked'} — {v.gate.reason}</Text>
-          </Box>
-        )}
-
-        <Box flexDirection="column">
-          <Text bold>Recent</Text>
-          {v.recent.slice().reverse().map((r, i) => (
-            <Text key={'r' + i} dimColor>• {r.label}</Text>
+          {/* pending — dim, static, below */}
+          {pending.map((s) => (
+            <Text key={s.id} dimColor>○ {s.label}</Text>
           ))}
         </Box>
+
+        <Text dimColor>AC {v.acsCovered}/{v.acsTotal}   ·   {agentLine}</Text>
       </Box>
     )
   })

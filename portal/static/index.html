@@ -4,6 +4,9 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>ASH · Citizen Portal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
@@ -41,11 +44,6 @@
   <!-- LEFT -->
   <div class="col col-left">
     <div class="card">
-      <div class="card-h"><h2>Lifecycle</h2><span class="card-sub">spec → test → build → ship</span></div>
-      <ol class="stepper" id="stepper"></ol>
-    </div>
-
-    <div class="card">
       <div class="card-h"><h2>Acceptance criteria</h2><span class="card-sub" id="ac-cov">0 / 0 covered</span></div>
       <ul class="aclist" id="aclist"><li class="empty">No criteria yet.</li></ul>
     </div>
@@ -66,10 +64,10 @@
   <div class="col col-center">
     <div class="card card-stream">
       <div class="card-h">
-        <h2>Live activity</h2>
+        <h2>Progress</h2>
         <span class="card-sub" id="stream-count">0 events</span>
       </div>
-      <div class="stream" id="stream"><div class="empty">Listening on the ASH event stream…</div></div>
+      <div class="activity" id="activity"><div class="empty">Listening on the ASH event stream…</div></div>
     </div>
   </div>
 

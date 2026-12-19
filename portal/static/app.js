@@ -1,33 +1,56 @@
 /* ASH Citizen Portal — renders the canonical lifecycle event stream.
-   One stream in; every panel derived from it. See portal/EVENTS.md. */
+   One stream in; every panel derived from it. See portal/EVENTS.md.
+
+   Progress view: completed steps stack on top, exactly ONE active step shows its
+   processing traces underneath it, pending steps sit dim below. Nothing scrolls. */
 "use strict";
 
-const PHASES = [
+const STEPS = [
+  { id: "intake", label: "Intake" },
   { id: "plan", label: "Plan" },
   { id: "spec", label: "Spec & approval" },
   { id: "test", label: "Write tests (RED)" },
   { id: "build", label: "Implement (GREEN)" },
   { id: "evaluate", label: "Evaluate & regress" },
   { id: "review", label: "Review" },
+  { id: "gate", label: "Commit gate" },
+  { id: "ship", label: "Ship" },
 ];
+const STEP_IDS = STEPS.map((s) => s.id);
+const STEP_LABEL = Object.fromEntries(STEPS.map((s) => [s.id, s.label]));
 const AGENTS = ["planner", "spec-writer", "test", "build", "evaluator", "ai-reviewer"];
 
 const state = {
   trace: "", summary: "", branch: "", status: "idle",
   acs: {}, acOrder: [],
-  phase: {}, phaseNote: {}, agent: {},
-  runs: [], gate: null, commit: null, events: [],
+  steps: {}, current: "",
+  agents: {}, runs: [], gate: null, commit: null, events: [],
 };
+function resetSteps() {
+  state.steps = {};
+  STEP_IDS.forEach((id) => { state.steps[id] = { status: "pending", traces: [], summary: "" }; });
+  state.current = "";
+}
+resetSteps();
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const clock = (ts) => {
-  const d = new Date((ts || Date.now() / 1000) * 1000);
-  return d.toTimeString().slice(0, 8);
-};
 
-/* ---------- ingest ---------- */
+/* ---------- step helpers ---------- */
+function setActive(id) {
+  if (!state.steps[id]) return;
+  if (state.steps[id].status !== "done") state.steps[id].status = "active";
+  state.current = id;
+}
+function trace(id, text) {
+  const s = state.steps[id] || state.steps[state.current] || state.steps.intake;
+  if (!s || !text) return;
+  s.traces.push(text);
+  if (s.traces.length > 10) s.traces.shift();
+}
+function summarize(id, text) { if (state.steps[id]) state.steps[id].summary = text; }
+
 function setAcsFromLedger(list) {
   (list || []).forEach((ac) => {
     if (!state.acs[ac.id]) { state.acs[ac.id] = { text: ac.text, covered: false }; state.acOrder.push(ac.id); }
@@ -35,78 +58,72 @@ function setAcsFromLedger(list) {
   });
 }
 
+/* ---------- ingest ---------- */
 function applyEvent(ev) {
   switch (ev.type) {
     case "trace_minted":
       state.summary = ev.summary || state.summary;
       setAcsFromLedger(ev.acs);
       if (state.status === "idle") state.status = "ready";
+      setActive("intake");
+      trace("intake", "trace minted · acceptance criteria seeded");
       break;
-    case "spec_approved": state.status = "spec_approved"; break;
+    case "session_start":
+      setActive("intake");
+      trace("intake", "session hydrated · context from branch → trace → ledger");
+      break;
     case "phase":
-      state.phase[ev.name] = ev.status;
-      if (ev.note) state.phaseNote[ev.name] = ev.note;
+      if (ev.status === "start") {
+        if (state.steps.intake.status === "active") state.steps.intake.status = "done";
+        setActive(ev.name);
+        if (ev.note) trace(ev.name, ev.note);
+      } else if (ev.status === "done" && state.steps[ev.name]) {
+        state.steps[ev.name].status = "done";
+      }
       break;
     case "subagent":
-      state.agent[ev.agent] = ev.status;
-      if (ev.note && ev.status !== "start") state.phaseNote[currentPhase()] = ev.note;
+      state.agents[ev.agent] = ev.status;
+      trace(state.current || "intake", `${ev.agent} ${ev.status}${ev.note ? " · " + ev.note : ""}`);
       break;
-    case "test_run": state.runs.push(ev); break;
+    case "test_run": {
+      state.runs.push(ev);
+      const ok = (ev.failed || 0) === 0;
+      trace(state.current || "build", `${ev.kind.toUpperCase()} ${ok ? "passed" : "FAILED"} ${ev.passed || 0}/${ev.total || 0} · ${ev.duration_s}s`);
+      summarize(state.current, `${ev.kind} ${ev.passed || 0}/${ev.total || 0}`);
+      break;
+    }
     case "coverage":
       if (!state.acs[ev.ac_id]) { state.acs[ev.ac_id] = { text: ev.ac_id, covered: false }; state.acOrder.push(ev.ac_id); }
-      state.acs[ev.ac_id].covered = ev.covered !== false;
+      if (ev.covered !== false) state.acs[ev.ac_id].covered = true;
+      trace(state.current || "build", `AC covered · ${ev.ac_id}`);
       break;
-    case "gate": state.gate = ev; break;
-    case "commit": state.commit = ev; state.status = "committed"; break;
+    case "spec_approved":
+      state.status = "spec_approved";
+      setActive("spec");
+      trace("spec", "spec approved · signed token minted");
+      summarize("spec", "signed & approved");
+      break;
+    case "gate":
+      state.gate = ev;
+      setActive("gate");
+      trace("gate", `${ev.action} ${ev.decision === "pass" ? "allowed" : "blocked"}${ev.reason ? " · " + ev.reason : ""}`);
+      summarize("gate", ev.decision === "pass" ? "allowed" : "blocked");
+      if (ev.decision === "pass") state.steps.gate.status = "done";
+      break;
+    case "commit":
+      state.commit = ev;
+      state.status = "committed";
+      state.steps.gate.status = "done";
+      setActive("ship");
+      trace("ship", `commit ${ev.sha || ""} · ${ev.message || ""}`);
+      summarize("ship", ev.sha || "committed");
+      state.steps.ship.status = "done";
+      break;
+    case "note":
+      trace(state.current || "intake", ev.text || "");
+      break;
     default: break;
   }
-}
-function currentPhase() {
-  let last = "";
-  PHASES.forEach((p) => { if (state.phase[p.id]) last = p.id; });
-  return last;
-}
-
-/* ---------- stream row ---------- */
-function describe(ev) {
-  switch (ev.type) {
-    case "trace_minted": return { ico: "◈", cls: "ev-accent", title: "Trace minted", detail: ev.summary };
-    case "spec_approved": return { ico: "✓", cls: "ev-blue", title: "Spec approved", detail: "signed, spec-approved token minted" };
-    case "session_start": return { ico: "◉", cls: "ev-blue", title: "Session hydrated", detail: "context pulled from branch → trace → ledger" };
-    case "phase": return { ico: "◇", cls: "ev-accent", title: `Phase: ${ev.name} ${ev.status}`, detail: ev.note || "" };
-    case "subagent": return { ico: "◆", cls: ev.status === "start" ? "ev-accent" : "", title: `${ev.agent} ${ev.status}`, detail: ev.note || "" };
-    case "test_run": {
-      const ok = (ev.failed || 0) === 0;
-      return { ico: ok ? "✓" : "✕", cls: ok ? "ev-pass" : "ev-red",
-        title: `Sandbox · ${ev.kind} run`,
-        detail: `${ev.passed || 0} passed, ${ev.failed || 0} failed of ${ev.total || 0} · ${ev.duration_s ?? "?"}s` };
-    }
-    case "coverage": return { ico: "✓", cls: "ev-pass", title: `AC covered · ${ev.ac_id}`, detail: "" };
-    case "gate": {
-      const pass = ev.decision === "pass";
-      return { ico: pass ? "⟐" : "⊘", cls: pass ? "ev-pass" : "ev-deny",
-        title: `Gate · ${ev.action} ${pass ? "allowed" : "blocked"}`, detail: ev.reason || "" };
-    }
-    case "commit": return { ico: "⬢", cls: "ev-pass", title: "Governed commit", detail: `${ev.sha ? ev.sha + " · " : ""}${ev.message || ""}` };
-    case "note": return { ico: "•", cls: "", title: "Note", detail: ev.text || "" };
-    case "tool_use": return { ico: "›", cls: "", title: `tool · ${ev.tool || "?"}`, detail: "" };
-    default: return { ico: "·", cls: "", title: ev.type, detail: "" };
-  }
-}
-function appendStreamRow(ev) {
-  const stream = $("stream");
-  const emptyEl = stream.querySelector(".empty");
-  if (emptyEl) emptyEl.remove();
-  const d = describe(ev);
-  const row = document.createElement("div");
-  row.className = "ev " + d.cls;
-  row.innerHTML =
-    `<div class="ev-ico">${d.ico}</div>` +
-    `<div class="ev-body"><div class="ev-title"><b>${esc(d.title)}</b></div>` +
-    (d.detail ? `<div class="ev-detail">${esc(d.detail)}</div>` : "") + `</div>` +
-    `<div class="ev-time">${clock(ev.ts)}</div>`;
-  stream.appendChild(row);
-  stream.scrollTop = stream.scrollHeight;
 }
 
 /* ---------- panels ---------- */
@@ -119,19 +136,47 @@ function renderHeader() {
   pill.textContent = state.status.replace("_", " ");
   pill.className = "pill pill-" + state.status;
 }
-function renderStepper() {
-  const nodes = PHASES.map((p) => {
-    const st = state.phase[p.id];
-    const cls = st === "done" ? "done" : st === "start" ? "active" : "";
-    const note = state.phaseNote[p.id] ? `<span class="step-note">${esc(state.phaseNote[p.id])}</span>` : "";
-    return `<li class="step ${cls}">${esc(p.label)}${note}</li>`;
+
+function renderActivity() {
+  const el = $("activity");
+  const done = [], pending = [];
+  let active = null;
+  STEP_IDS.forEach((id) => {
+    const st = state.steps[id].status;
+    if (st === "done") done.push(id);
+    else if (st === "active") active = id;
+    else pending.push(id);
   });
-  // terminal nodes
-  const gateCls = state.gate ? (state.gate.decision === "pass" ? "done" : "active") : "";
-  nodes.push(`<li class="step ${gateCls}">Commit gate</li>`);
-  nodes.push(`<li class="step ${state.commit ? "done" : ""}">Shipped</li>`);
-  $("stepper").innerHTML = nodes.join("");
+  if (!done.length && !active) { el.innerHTML = '<div class="empty">Listening on the ASH event stream…</div>'; return; }
+
+  let html = "";
+  // completed — on top
+  done.forEach((id) => {
+    const s = state.steps[id];
+    html += `<div class="act-row act-done"><span class="act-mark">✓</span>` +
+      `<span class="act-label">${esc(STEP_LABEL[id])}</span>` +
+      (s.summary ? `<span class="act-sum">${esc(s.summary)}</span>` : "") + `</div>`;
+  });
+  // the one active step + its processing traces underneath
+  if (active) {
+    html += `<div class="act-row act-active"><span class="act-mark act-spin">●</span>` +
+      `<span class="act-label">${esc(STEP_LABEL[active])}</span><span class="act-tag">processing</span></div>`;
+    const tr = state.steps[active].traces;
+    html += `<div class="act-traces">`;
+    (tr.length ? tr.slice(-6) : ["working…"]).forEach((t, i) => {
+      const dim = !tr.length ? " act-dim" : "";
+      html += `<div class="act-trace${dim}">${esc(t)}</div>`;
+    });
+    html += `</div>`;
+  }
+  // pending — dim, static, below
+  pending.forEach((id) => {
+    html += `<div class="act-row act-pending"><span class="act-mark">○</span>` +
+      `<span class="act-label">${esc(STEP_LABEL[id])}</span></div>`;
+  });
+  el.innerHTML = html;
 }
+
 function renderAcs() {
   const el = $("aclist");
   if (!state.acOrder.length) { el.innerHTML = '<li class="empty">No criteria yet.</li>'; $("ac-cov").textContent = "0 / 0 covered"; return; }
@@ -169,32 +214,42 @@ function renderSandbox() {
 }
 function renderAgents() {
   $("agents").innerHTML = AGENTS.map((a) => {
-    const st = state.agent[a];
-    const cls = st === "done" ? "done" : st === "start" ? "active" : "";
+    const s = state.agents[a];
+    const cls = s === "done" ? "done" : s === "start" ? "active" : "";
     return `<span class="agent ${cls}"><i></i>${esc(a)}</span>`;
   }).join("");
 }
-function renderPanels() { renderHeader(); renderStepper(); renderAcs(); renderGate(); renderSandbox(); renderAgents(); $("stream-count").textContent = `${state.events.length} events`; }
+function renderPanels() {
+  renderHeader(); renderActivity(); renderAcs(); renderGate(); renderSandbox(); renderAgents();
+  $("stream-count").textContent = `${state.events.length} events`;
+}
 
 /* ---------- wire up ---------- */
-function ingest(ev) { state.events.push(ev); applyEvent(ev); appendStreamRow(ev); }
+function ingest(ev) { state.events.push(ev); applyEvent(ev); }
+
+function resetRun() {
+  state.acs = {}; state.acOrder = []; state.agents = {}; state.runs = [];
+  state.gate = null; state.commit = null; state.events = []; resetSteps();
+  state.status = "idle";
+}
 
 function loadSnapshot(snap) {
   const traces = snap.traces || {};
   const ids = Object.keys(traces);
-  if (!ids.length) { renderPanels(); return; }
-  ids.sort((a, b) => (traces[b].events || []).length - (traces[a].events || []).length);
-  const t = traces[ids[0]];
-  const L = t.ledger || {};
-  state.trace = L.trace_id || ids[0];
-  state.summary = L.summary || "";
-  state.branch = L.branch || "";
-  if (L.status) state.status = L.status;
-  setAcsFromLedger(L.acceptance_criteria);
-  $("stream").innerHTML = "";
-  state.events = []; state.runs = []; state.phase = {}; state.agent = {}; state.gate = null; state.commit = null;
-  (t.events || []).forEach(ingest);
-  if (L.status) state.status = L.status;
+  // reset
+  resetRun();
+  state.summary = ""; state.branch = ""; state.trace = "";
+  if (ids.length) {
+    ids.sort((a, b) => (traces[b].events || []).length - (traces[a].events || []).length);
+    const t = traces[ids[0]];
+    const L = t.ledger || {};
+    state.trace = L.trace_id || ids[0];
+    state.summary = L.summary || "";
+    state.branch = L.branch || "";
+    setAcsFromLedger(L.acceptance_criteria);
+    (t.events || []).forEach(ingest);
+    if (L.status) state.status = L.status;
+  }
   if (snap.repo) $("repo-label").textContent = snap.repo;
   renderPanels();
 }
@@ -205,7 +260,12 @@ function connect() {
   es.addEventListener("open", () => { conn.className = "conn conn-on"; label.textContent = "live"; });
   es.addEventListener("error", () => { conn.className = "conn conn-off"; label.textContent = "reconnecting…"; });
   es.addEventListener("snapshot", (e) => { loadSnapshot(JSON.parse(e.data)); });
-  es.addEventListener("append", (e) => { ingest(JSON.parse(e.data)); renderPanels(); });
+  es.addEventListener("append", (e) => {
+    const ev = JSON.parse(e.data);
+    // a new run began (demo loops): clear the finished run before applying it
+    if (ev.type === "trace_minted" && (state.commit || state.status === "committed")) resetRun();
+    ingest(ev); renderPanels();
+  });
   es.addEventListener("ping", () => {});
 }
 
