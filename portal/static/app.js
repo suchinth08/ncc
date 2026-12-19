@@ -23,7 +23,7 @@ const AGENTS = ["planner", "spec-writer", "test", "build", "evaluator", "ai-revi
 const state = {
   trace: "", summary: "", branch: "", status: "idle",
   acs: {}, acOrder: [],
-  steps: {}, current: "",
+  steps: {}, current: "", expanded: new Set(),
   agents: {}, runs: [], gate: null, commit: null, events: [],
 };
 function resetSteps() {
@@ -137,6 +137,15 @@ function renderHeader() {
   pill.className = "pill pill-" + state.status;
 }
 
+function tracesHtml(list, doneVariant) {
+  const cls = doneVariant ? "act-traces act-traces-done" : "act-traces";
+  const rows = (list.length ? list : ["working…"]).map((t) => {
+    const dim = !list.length ? " act-dim" : "";
+    return `<div class="act-trace${dim}">${esc(t)}</div>`;
+  }).join("");
+  return `<div class="${cls}">${rows}</div>`;
+}
+
 function renderActivity() {
   const el = $("activity");
   const done = [], pending = [];
@@ -150,24 +159,23 @@ function renderActivity() {
   if (!done.length && !active) { el.innerHTML = '<div class="empty">Listening on the ASH event stream…</div>'; return; }
 
   let html = "";
-  // completed — on top
+  // completed — on top; click a row to expand its traces
   done.forEach((id) => {
     const s = state.steps[id];
-    html += `<div class="act-row act-done"><span class="act-mark">✓</span>` +
+    const has = s.traces.length > 0;
+    const open = state.expanded.has(id);
+    html += `<div class="act-row act-done${has ? " act-clickable" : ""}" data-step="${id}">` +
+      `<span class="act-mark">✓</span>` +
       `<span class="act-label">${esc(STEP_LABEL[id])}</span>` +
-      (s.summary ? `<span class="act-sum">${esc(s.summary)}</span>` : "") + `</div>`;
+      (s.summary ? `<span class="act-sum">${esc(s.summary)}</span>` : "") +
+      (has ? `<span class="act-chevron">${open ? "▾" : "▸"}</span>` : "") + `</div>`;
+    if (has && open) html += tracesHtml(s.traces, true);
   });
-  // the one active step + its processing traces underneath
+  // the one active step + its processing traces underneath (always expanded)
   if (active) {
     html += `<div class="act-row act-active"><span class="act-mark act-spin">●</span>` +
       `<span class="act-label">${esc(STEP_LABEL[active])}</span><span class="act-tag">processing</span></div>`;
-    const tr = state.steps[active].traces;
-    html += `<div class="act-traces">`;
-    (tr.length ? tr.slice(-6) : ["working…"]).forEach((t, i) => {
-      const dim = !tr.length ? " act-dim" : "";
-      html += `<div class="act-trace${dim}">${esc(t)}</div>`;
-    });
-    html += `</div>`;
+    html += tracesHtml(state.steps[active].traces.slice(-6), false);
   }
   // pending — dim, static, below
   pending.forEach((id) => {
@@ -175,6 +183,16 @@ function renderActivity() {
       `<span class="act-label">${esc(STEP_LABEL[id])}</span></div>`;
   });
   el.innerHTML = html;
+}
+
+function wireActivityClicks() {
+  $("activity").addEventListener("click", (e) => {
+    const row = e.target.closest(".act-row.act-clickable");
+    if (!row) return;
+    const id = row.getAttribute("data-step");
+    if (state.expanded.has(id)) state.expanded.delete(id); else state.expanded.add(id);
+    renderActivity();
+  });
 }
 
 function renderAcs() {
@@ -230,6 +248,7 @@ function ingest(ev) { state.events.push(ev); applyEvent(ev); }
 function resetRun() {
   state.acs = {}; state.acOrder = []; state.agents = {}; state.runs = [];
   state.gate = null; state.commit = null; state.events = []; resetSteps();
+  state.expanded = new Set();
   state.status = "idle";
 }
 
@@ -270,4 +289,5 @@ function connect() {
 }
 
 renderPanels();
+wireActivityClicks();
 connect();

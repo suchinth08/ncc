@@ -6,13 +6,19 @@
 <title>ASH · Citizen Portal</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
 <header class="topbar">
   <div class="brand">
-    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+    <!-- Optional local brand override: drop a logo at static/assets/brand.png (git-ignored).
+         If absent, the neutral ASH mark below is shown. -->
+    <img class="brand-logo" src="/static/assets/brand.png" alt=""
+         onload="this.style.display='block';document.getElementById('ash-mark').style.display='none';document.getElementById('brand-divider').style.display='block';"
+         onerror="this.remove();" />
+    <span id="brand-divider" class="brand-divider" style="display:none"></span>
+    <svg id="ash-mark" class="mark" viewBox="0 0 32 32" aria-hidden="true">
       <path d="M16 2 L29 9.5 V22.5 L16 30 L3 22.5 V9.5 Z" />
       <path class="mark-inner" d="M16 9 L22 12.5 V19.5 L16 23 L10 19.5 V12.5 Z" />
     </svg>
