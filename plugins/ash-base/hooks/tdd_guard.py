@@ -11,6 +11,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ash_core import events as E  # noqa: E402
 
 DEFAULT_SCOPE = {
     "test": ["test/**", "tests/**", "spec/**"],
@@ -45,12 +46,17 @@ def matches(globs, rel):
 
 
 def main():
-    role = os.environ.get("ASH_ROLE", "").strip().lower()
-    if role not in ("test", "build"):
-        sys.exit(0)
     try:
         data = json.load(sys.stdin)
     except Exception:
+        sys.exit(0)
+    # Role comes from the identity of the agent making the edit (agent_type in
+    # the hook payload, e.g. "ash-subagents:test"). The ASH_ROLE env var is only
+    # a fallback: a hook runs in the Claude Code process, so an `export` made in
+    # a Bash tool call never reaches it.
+    role = E.role_for_agent(data.get("agent_type")) or \
+        os.environ.get("ASH_ROLE", "").strip().lower()
+    if role not in ("test", "build"):
         sys.exit(0)
     tool_input = data.get("tool_input") or {}
     target = tool_input.get("file_path") or tool_input.get("path") or ""

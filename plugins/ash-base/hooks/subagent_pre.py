@@ -18,8 +18,8 @@ def main():
         sys.exit(0)
     cwd = data.get("cwd") or os.getcwd()
     tool_input = data.get("tool_input") or {}
-    agent = (tool_input.get("subagent_type") or "").strip()
-    phase = E.PHASE_FOR_AGENT.get(agent)
+    agent = E.agent_key(tool_input.get("subagent_type"))
+    phase = E.phase_for_agent(agent)
     if not phase:
         sys.exit(0)  # not one of ours
     tid = T.trace_id_from_branch(T.current_branch(cwd))

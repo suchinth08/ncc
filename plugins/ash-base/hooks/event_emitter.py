@@ -33,8 +33,8 @@ def _response_text(data):
 
 
 def _handle_task(cwd, tid, tool_input):
-    agent = (tool_input.get("subagent_type") or "").strip()
-    phase = E.PHASE_FOR_AGENT.get(agent)
+    agent = E.agent_key(tool_input.get("subagent_type"))
+    phase = E.phase_for_agent(agent)
     if not phase:
         return
     E.emit(cwd, tid, "subagent", agent=agent, status="done")
@@ -48,7 +48,8 @@ def _handle_bash(cwd, tid, tool_input, data):
     if E.is_test_command(cmd):
         summary = E.parse_test_summary(text)
         if summary:
-            role = os.environ.get("ASH_ROLE", "")
+            role = os.environ.get("ASH_ROLE", "") or E.role_for_agent(
+                data.get("agent_type"))
             kind = E.classify_kind(role, summary["failed"])
             E.emit(cwd, tid, "test_run", kind=kind, **summary)
             if summary["failed"] == 0:
@@ -75,7 +76,7 @@ def main():
     tool = data.get("tool_name", "") or ""
     tool_input = data.get("tool_input") or {}
     try:
-        if tool == "Task":
+        if tool in E.DISPATCH_TOOLS:
             _handle_task(cwd, tid, tool_input)
         elif tool == "Bash":
             _handle_bash(cwd, tid, tool_input, data)

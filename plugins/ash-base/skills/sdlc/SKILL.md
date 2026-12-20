@@ -1,7 +1,7 @@
 ---
 name: sdlc
 description: Run the governed SDLC lifecycle for the current story end to end — dispatch the ASH subagents in order (plan, spec, test-RED, build-GREEN, evaluate, review) under the edit-scope and commit gates, so the lifecycle event stream fills live for the Citizen Portal and the Claude Code pane. Use to execute a spec-approved story, or when the user asks to "run the SDLC / build this story through the harness".
-allowed-tools: Task, Bash, Read, Grep, Glob
+allowed-tools: Task, Agent, Bash, Read, Grep, Glob
 ---
 
 # /sdlc — run the governed lifecycle
@@ -15,19 +15,33 @@ job is to dispatch the right subagent, in the right order, with the right
 
 ## Preconditions (read, do not invent)
 
+0. **Find the project root.** The session may have started in a parent folder.
+   Use the nearest directory (here, then one level down) that holds
+   `ash.project.yaml` or `.ash/project.json`, and `cd` there for every command.
+   If there are several, ask which; say which one you are using.
 1. **Branch** is `ash/<TRACE-ID>/<slug>` — `git branch --show-current`. If not,
    stop: there is no trace to govern.
 2. **Ledger** `.ash/ledger/<TRACE-ID>.json` exists with `acceptance_criteria`.
-   If missing, run `/sdlc blueprint` first.
+   If missing, run `/sdlc blueprint` first, then mint it from the real Jira
+   issue: `python automation/trace_mint.py --jira-key <KEY> --from-jira`
+   (needs `JIRA_URL`, `JIRA_EMAIL`, `JIRA_TOKEN`). It fails if the issue does
+   not exist or has no `AC-nn — ...` lines. Never hand-write acceptance
+   criteria for a story key you have not seen in Jira.
 3. **Spec approval**: `.ash/approval/<TRACE-ID>.json` must exist before build or
    commit (the commit gate fails closed without it). If absent, the story is
    not PO-approved yet — do plan/spec only, then stop at the approval gate.
 
 ## Order of dispatch
 
-Run each as a subagent via the `Task` tool (this is what fires the phase /
-subagent events). Keep **test before build**, and set `ASH_ROLE` so the
-edit-scope guard enforces separation of duties.
+Run each as a subagent via the `Task` / `Agent` tool (this is what fires the
+phase / subagent events). Keep **test before build**. The edit-scope guard
+identifies the `test` and `build` agents by their own identity, so
+separation of duties is enforced without any environment variable.
+
+**Brownfield (existing code):** run the `maintain` baseline *before*
+spec-writer, and hand its characterization results to spec-writer, so each
+spec statement is labelled "already true" or "currently failing" from a real
+run and not from reading the code.
 
 1. **planner** — scope the work: ACs → one task, test-first. (phase `plan`)
 2. **spec-writer** — pin each AC to concrete assertions. (phase `spec`)
@@ -43,11 +57,14 @@ edit-scope guard enforces separation of duties.
    token (emits `gate`), then the commit is recorded (`commit`). Never bypass
    the gate; GitHub branch protection is the gate of record.
 
-## Setting ASH_ROLE for a dispatch
+## Edit-scope roles
 
-The edit-scope guard reads `ASH_ROLE`. Export it before the test/build Task so
-the right scope is enforced for that subagent, e.g. on Windows PowerShell
-`$env:ASH_ROLE = "build"`, on bash `export ASH_ROLE=build`. Clear it after.
+The edit-scope guard takes the role from the identity of the agent making the
+edit (`ash-subagents:test` may write `tests/**` and `spec/**`;
+`ash-subagents:build` may write `src/**`). Do **not** rely on exporting
+`ASH_ROLE` in a Bash call: a hook runs in the Claude Code process, so that
+export never reaches it. `ASH_ROLE` is only a fallback for runs launched with
+it already set in the environment (e.g. `ASH_ROLE=build claude`).
 
 ## Rulings & notes (optional)
 

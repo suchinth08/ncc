@@ -23,6 +23,28 @@ PHASE_FOR_AGENT = {
     "maintain": "maintain",
 }
 
+# Tool names under which Claude Code dispatches a subagent. Older builds call it
+# "Task"; current builds call it "Agent". Hooks must treat both the same.
+DISPATCH_TOOLS = ("Task", "Agent")
+
+
+def agent_key(name):
+    """Normalise a subagent_type to its bare name.
+
+    Plugin-provided agents arrive namespaced ("ash-subagents:planner"); the
+    lookup tables are keyed by the bare name ("planner")."""
+    return (name or "").strip().rsplit(":", 1)[-1].strip()
+
+
+def phase_for_agent(name):
+    return PHASE_FOR_AGENT.get(agent_key(name))
+
+
+def role_for_agent(name):
+    """Edit-scope role ('test' | 'build') for a subagent, or '' if unscoped."""
+    key = agent_key(name).lower()
+    return key if key in ("test", "build") else ""
+
 # pytest/unittest/jest-style summary tokens
 _COUNT_RE = re.compile(r"(\d+)\s+(passed|failed|errors?|skipped|xfailed|xpassed)", re.I)
 _DURATION_RE = re.compile(r"\bin\s+([\d.]+)s\b", re.I)
