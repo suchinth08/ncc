@@ -66,11 +66,19 @@ def is_config_path(repo, path):
 _SECRET_PATTERNS = [
     re.compile(r"ghp_[A-Za-z0-9]{20,}"),
     re.compile(r"github_pat_[A-Za-z0-9_]{20,}"),
+    re.compile(r"glpat-[A-Za-z0-9_-]{10,}"),          # GitLab personal access token
     re.compile(r"ATATT[A-Za-z0-9]{10,}"),
     re.compile(r"xox[baprs]-[A-Za-z0-9-]{10,}"),
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
 ]
-_HIGH_ENTROPY = re.compile(r"\b[A-Za-z0-9+/_=-]{32,}\b")
+# Any long unbroken run of token characters is treated as a possible pasted
+# credential, regardless of digit/letter mix (a letters-only passphrase or a
+# key with no known prefix must still be caught). Separators (-, ., /, space)
+# break the run, so ordinary identifiers like "python-microservice-template"
+# or "your-site.atlassian.net" are not flagged. Underscore also breaks the run
+# here so snake_case config values stay allowed; the prefixed formats above
+# (github_pat_, etc.) catch the underscore-bearing secrets that matter.
+_GENERIC_TOKEN = re.compile(r"[A-Za-z0-9]{20,}")
 
 
 def _looks_secret(value):
@@ -79,12 +87,7 @@ def _looks_secret(value):
     for pat in _SECRET_PATTERNS:
         if pat.search(value):
             return True
-    m = _HIGH_ENTROPY.search(value)
-    if m:
-        tok = m.group(0)
-        if any(c.isdigit() for c in tok) and any(c.isalpha() for c in tok):
-            return True
-    return False
+    return bool(_GENERIC_TOKEN.search(value))
 
 
 def _flatten(obj, prefix=""):

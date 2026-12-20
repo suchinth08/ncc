@@ -41,6 +41,35 @@ def test_validate_rejects_secret_shaped_value(tmp_path):
         C.validate_config(bad)
 
 
+@pytest.mark.parametrize("secret", [
+    "A1b2C3d4A1b2C3d4A1b2C3d4",                 # 24-char mixed, no known prefix
+    "glpat-A1A1A1A1A1A1A1A1A1A1",               # GitLab PAT
+    "wonderfullylongbutlettersonlyvaluenohttp",  # 40 chars, letters only
+    "abc123DEF456ghi789jkl0",                   # 22-char mixed (plan wanted >=20)
+])
+def test_validate_rejects_generic_secret_shaped_values(secret):
+    """A credential pasted into a field with no recognized prefix must still be
+    refused before it reaches git-tracked config (Review Focus #2)."""
+    bad = _payload()
+    bad["connectors"]["github"]["token"] = secret
+    with pytest.raises(ValueError):
+        C.validate_config(bad)
+
+
+@pytest.mark.parametrize("value", [
+    "python-microservice-template",  # long hyphenated archetype name
+    "your-site.atlassian.net",       # dotted host
+    "suchinth08/ncc",                # owner/repo
+    "some_long_variable_name_here",  # underscored identifier
+])
+def test_validate_allows_hyphenated_and_separated_identifiers(value):
+    """Separators break the run, so ordinary long identifiers are not secrets."""
+    ok = _payload()
+    ok["project"]["archetype"] = value
+    # must not raise
+    C.validate_config(ok)
+
+
 def test_write_only_touches_config_files(tmp_path):
     repo = str(tmp_path)
     C.write_config(repo, _payload())
