@@ -13,7 +13,7 @@ edit_scope:                          # enforced by ash-base tdd_guard via ASH_RO
   test:  ["tests/**", "spec/**"]
   build: ["src/**"]
 provisioning:                        # drives /sdlc blueprint + sandbox — deterministic, read not guessed
-  env_required: [JIRA_TOKEN, GITHUB_TOKEN]   # harness uses Claude Code's model; APP_MODEL_* only if the app calls one
+  env_required: [JIRA_URL, JIRA_EMAIL, JIRA_TOKEN, GITHUB_TOKEN]   # JIRA_URL/JIRA_EMAIL: Atlassian API tokens need both (trace_mint --from-jira); harness uses Claude Code's model; APP_MODEL_* only if the app calls one
   packages_from: [requirements.txt]
 trace: required
 sandbox: native                      # native (synthetic data) | hardened-fleet (enterprise/PII)

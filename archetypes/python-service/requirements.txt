@@ -1,3 +1,4 @@
-# Runtime: stdlib only (PV-1). Test + mutation tooling below.
+# Runtime: stdlib only (PV-1). Test + coverage + mutation tooling below.
 pytest>=8.0
-mutmut>=2.4
+pytest-cov>=5.0
+mutmut>=3.0

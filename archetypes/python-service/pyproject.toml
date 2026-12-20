@@ -1,0 +1,7 @@
+[tool.mutmut]
+# Definition-of-done mutation gate (run: `mutmut run`, then `mutmut results`).
+# mutmut 3 copies sources into ./mutants and wraps each function in a trampoline,
+# so tests must assert behaviour, never function internals such as __defaults__.
+source_paths = ["src"]
+also_copy = ["tests", "spec", "requirements.txt", "pytest.ini"]
+pytest_add_cli_args = ["-p", "no:cacheprovider", "--no-cov"]
