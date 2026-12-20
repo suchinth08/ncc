@@ -38,7 +38,7 @@ def main():
     if not GATED.search(command):
         allow()
 
-    cwd = data.get("cwd") or os.getcwd()
+    cwd = T.find_project_root(data.get("cwd") or os.getcwd())
     tid = T.trace_id_from_branch(T.current_branch(cwd))
     _CTX["cwd"], _CTX["tid"] = cwd, tid
     if not tid:

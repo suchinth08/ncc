@@ -120,3 +120,80 @@ def test_env_role_still_works_as_fallback(repo):
 def test_agent_identity_wins_over_env(repo):
     # an exported ASH_ROLE=build must not let the *test* agent edit src
     assert _edit(repo, "src/a.py", "ash-subagents:test", {"ASH_ROLE": "build"}).returncode == 2
+
+
+# ---- F-10 / F-19: hooks must find the project and report real completion -----
+
+@pytest.fixture
+def parent_with_project(tmp_path):
+    """Session started in a parent folder; the ASH project is one level down."""
+    proj = tmp_path / "payroll"
+    (proj / ".ash").mkdir(parents=True)
+    (proj / ".ash" / "project.json").write_text("{}")
+    subprocess.run(["git", "init", "-q"], cwd=proj, check=True)
+    subprocess.run(["git", "checkout", "-q", "-b", "ash/KAN-1/slug"], cwd=proj, check=True)
+    return tmp_path, proj
+
+
+def _proj_events(proj):
+    path = proj / ".ash" / "events" / "KAN-1.jsonl"
+    return [json.loads(x) for x in path.read_text().splitlines()] if path.exists() else []
+
+
+def test_events_land_in_project_when_session_started_in_parent(parent_with_project):
+    parent, proj = parent_with_project
+    _run("subagent_pre.py", {"cwd": str(parent), "tool_name": "Agent",
+                              "tool_input": {"subagent_type": "ash-subagents:test"}})
+    evs = _proj_events(proj)
+    assert [(e["type"], e["status"]) for e in evs] == [("subagent", "start"), ("phase", "start")]
+    assert not (parent / ".ash").exists(), "must not create a stray .ash in the parent"
+
+
+def test_find_project_root_rules(tmp_path):
+    import importlib
+    T = importlib.import_module("ash_core.trace")
+    a = tmp_path / "a"
+    (a / ".ash").mkdir(parents=True)
+    (a / ".ash" / "project.json").write_text("{}")
+    assert T.find_project_root(str(tmp_path)) == str(a)            # one level down
+    assert T.find_project_root(str(a / "src")) == str(a)           # nonexistent child -> ancestor
+    (a / "src").mkdir()
+    assert T.find_project_root(str(a / "src")) == str(a)           # ancestor
+    b = tmp_path / "b"
+    (b / ".ash").mkdir(parents=True)
+    (b / ".ash" / "project.json").write_text("{}")
+    assert T.find_project_root(str(tmp_path)) == str(tmp_path)     # ambiguous -> unchanged
+
+
+def test_background_launch_does_not_emit_done(repo):
+    _run("event_emitter.py", {
+        "cwd": str(repo), "tool_name": "Agent",
+        "tool_input": {"subagent_type": "ash-subagents:planner"},
+        "tool_response": "Async agent launched successfully. agentId: abc",
+    })
+    assert _events(repo) == []
+
+
+def test_subagent_stop_emits_done_once(repo):
+    stop = {"cwd": str(repo), "hook_event_name": "SubagentStop",
+            "agent_type": "ash-subagents:build"}
+    _run("event_emitter.py", stop)
+    _run("event_emitter.py", stop)                      # idempotent
+    evs = _events(repo)
+    assert [(e["type"], e["status"]) for e in evs] == [("subagent", "done"), ("phase", "done")]
+    assert evs[1]["name"] == "build"
+
+
+def test_foreground_done_then_stop_is_not_duplicated(repo):
+    _run("event_emitter.py", {"cwd": str(repo), "tool_name": "Agent",
+                              "tool_input": {"subagent_type": "ash-subagents:planner"},
+                              "tool_response": "plan complete"})
+    _run("event_emitter.py", {"cwd": str(repo), "hook_event_name": "SubagentStop",
+                              "agent_type": "ash-subagents:planner"})
+    assert len([e for e in _events(repo) if e["type"] == "phase"]) == 1
+
+
+def test_hooks_json_registers_subagent_stop():
+    cfg = json.load(open(os.path.join(HOOKS, "hooks.json")))
+    cmds = [h["args"][0] for m in cfg["hooks"]["SubagentStop"] for h in m["hooks"]]
+    assert any(c.endswith("event_emitter.py") for c in cmds)

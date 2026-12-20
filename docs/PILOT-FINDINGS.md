@@ -54,13 +54,19 @@ Severity: **S1** breaks governance or audit guarantees · **S2** blocks or slows
 - The skill lists `maintain` for brownfield but not where it runs. I ran it after approval. The spec-writer labelled statements "characterization" or "RED" by reading code, without running anything, and one label was wrong (AC-03.b). It was only caught once tests ran.
 - **Fix:** for brownfield, run the `maintain` baseline before spec-writer and pass its characterization output in. Have the PO see which statements were verified by a run.
 
-### F-10 Session start directory is not the project root (fixed on branch (skill text only))
+### F-10 Session start directory is not the project root (fixed: skill text + hooks)
 - The session started in `/Users/sudheer/claudedir`, the parent of the repo. Preconditions failed ("not a git repository") and the ASH state was a level down. I only found `.ash/` by looking in `payroll-validation/`.
+- **Hooks (found live after reload):** the dispatch hooks used the session's start folder, so with the project one level down they wrote `phase`/`subagent` events to `<parent>/.ash/events/no-trace.jsonl`, not the project's trace, and the portal did not move. `ash_core.trace.find_project_root` now resolves the project (ancestors, then exactly one level down) in the SessionStart, commit-gate, dispatch and emitter hooks.
 - **Fix:** the sdlc skill should locate the ASH project (nearest `ash.project.yaml` or `.ash/project.json`, including one level down) and say which one it is using.
 
 ### F-11 Slash command naming (open)
 - `/ncc:sdlc` did not exist; the skill is `ash-base:sdlc`. The plugin is called ncc, but its components are `ash-base`, `ash-subagents`, `ash-sop-nongxp`.
 - **Fix:** pick one public name, or register an alias so `/ncc:sdlc` resolves.
+
+### F-19 `done` fired at launch for background agents (fixed, live check pending)
+- A background `Agent` call returns as soon as the agent is launched, so the PostToolUse hook emitted `phase done` about 0.1 s after `start`.
+- **Fix:** skip `done` when the response is "Async agent launched"; emit `done` from a new `SubagentStop` hook, idempotently (one `done` per dispatch).
+- **Unverified:** whether Claude Code's `SubagentStop` payload carries `agent_type`. If it doesn't, background phases will stay "running" in the portal.
 
 ## S3: friction
 

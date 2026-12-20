@@ -32,13 +32,28 @@ def _response_text(data):
     return ""
 
 
-def _handle_task(cwd, tid, tool_input):
-    agent = E.agent_key(tool_input.get("subagent_type"))
+def _emit_done(cwd, tid, agent):
+    """Emit subagent+phase `done` once per dispatch (idempotent)."""
     phase = E.phase_for_agent(agent)
-    if not phase:
+    if not phase or E.last_status(cwd, tid, "subagent", agent) == "done":
         return
     E.emit(cwd, tid, "subagent", agent=agent, status="done")
     E.emit(cwd, tid, "phase", name=phase, status="done")
+
+
+def _handle_task(cwd, tid, tool_input, data=None):
+    agent = E.agent_key(tool_input.get("subagent_type"))
+    if not E.phase_for_agent(agent):
+        return
+    # A background agent's tool call returns the moment it is launched, not when
+    # it finishes: "done" for those comes from the SubagentStop hook.
+    if "Async agent launched" in _response_text(data or {}):
+        return
+    _emit_done(cwd, tid, agent)
+
+
+def _handle_subagent_stop(cwd, tid, data):
+    _emit_done(cwd, tid, E.agent_key(data.get("agent_type")))
 
 
 def _handle_bash(cwd, tid, tool_input, data):
@@ -71,13 +86,15 @@ def main():
         data = json.load(sys.stdin)
     except Exception:
         sys.exit(0)
-    cwd = data.get("cwd") or os.getcwd()
+    cwd = T.find_project_root(data.get("cwd") or os.getcwd())
     tid = T.trace_id_from_branch(T.current_branch(cwd))
     tool = data.get("tool_name", "") or ""
     tool_input = data.get("tool_input") or {}
     try:
-        if tool in E.DISPATCH_TOOLS:
-            _handle_task(cwd, tid, tool_input)
+        if data.get("hook_event_name") == "SubagentStop":
+            _handle_subagent_stop(cwd, tid, data)
+        elif tool in E.DISPATCH_TOOLS:
+            _handle_task(cwd, tid, tool_input, data)
         elif tool == "Bash":
             _handle_bash(cwd, tid, tool_input, data)
     except Exception:

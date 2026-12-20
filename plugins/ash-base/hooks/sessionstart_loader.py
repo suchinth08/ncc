@@ -15,7 +15,7 @@ def main():
         data = json.load(sys.stdin)
     except Exception:
         data = {}
-    cwd = data.get("cwd") or os.getcwd()
+    cwd = T.find_project_root(data.get("cwd") or os.getcwd())
     branch = T.current_branch(cwd)
     tid = T.trace_id_from_branch(branch)
 

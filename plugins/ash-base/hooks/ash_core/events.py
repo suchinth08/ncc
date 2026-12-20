@@ -77,6 +77,26 @@ def emit(cwd, trace, etype, **fields):
         pass
 
 
+def last_status(cwd, trace, etype, agent):
+    """Status of the most recent `etype` event for `agent` in this trace's
+    stream ('' if none). Lets the done-emitters be idempotent."""
+    path = os.path.join(L.ash_dir(cwd), "events", f"{trace or 'no-trace'}.jsonl")
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            lines = fh.read().splitlines()
+    except OSError:
+        return ""
+    import json
+    for line in reversed(lines):
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        if ev.get("type") == etype and ev.get("agent") == agent:
+            return ev.get("status", "")
+    return ""
+
+
 def classify_kind(role, failed):
     """Best-effort test-run kind from the active role and the result."""
     role = (role or "").strip().lower()

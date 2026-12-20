@@ -16,7 +16,7 @@ def main():
         data = json.load(sys.stdin)
     except Exception:
         sys.exit(0)
-    cwd = data.get("cwd") or os.getcwd()
+    cwd = T.find_project_root(data.get("cwd") or os.getcwd())
     tool_input = data.get("tool_input") or {}
     agent = E.agent_key(tool_input.get("subagent_type"))
     phase = E.phase_for_agent(agent)

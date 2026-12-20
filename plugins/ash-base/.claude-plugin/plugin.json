@@ -1,6 +1,6 @@
 {
   "name": "ash-base",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "ASH always-on base plugin: governance + TDD gates (commit gate, edit-scope SoD), SessionStart context loader, lifecycle event emitter, and the /sdlc blueprint skill. Stdlib-only hooks.",
   "author": { "name": "ASH" },
   "keywords": ["sdlc", "governance", "tdd", "hooks", "ash"]
