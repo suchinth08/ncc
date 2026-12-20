@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ASH Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/static/styles.css" />
+<link rel="stylesheet" href="/static/admin.css" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <img class="brand-logo" src="/static/assets/brand.png" alt=""
+         onload="this.style.display='block';document.getElementById('ash-mark').style.display='none';document.getElementById('brand-divider').style.display='block';"
+         onerror="this.remove();" />
+    <span id="brand-divider" class="brand-divider" style="display:none"></span>
+    <svg id="ash-mark" class="mark" viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M16 2 L29 9.5 V22.5 L16 30 L3 22.5 V9.5 Z" />
+      <path class="mark-inner" d="M16 9 L22 12.5 V19.5 L16 23 L10 19.5 V12.5 Z" />
+    </svg>
+    <div class="brand-text"><span>Admin · configuration &amp; connectors</span></div>
+  </div>
+  <div class="topbar-right"></div>
+</header>
+
+<!-- login -->
+<div id="login" class="login-wrap" hidden>
+  <form id="login-form" class="login-card">
+    <h1>Admin sign-in</h1>
+    <p class="login-sub">Enter the admin credential (<code>ASH_ADMIN_TOKEN</code>).</p>
+    <input id="pw" type="password" placeholder="Admin credential" autocomplete="current-password" />
+    <button type="submit" class="admin-btn">Sign in</button>
+    <div id="login-err" class="login-err" hidden></div>
+  </form>
+</div>
+
+<!-- app -->
+<div id="app" class="admin-shell" hidden>
+  <nav class="tabs">
+    <button class="tab active" data-tab="config">Config</button>
+    <button class="tab" data-tab="connectors">Connectors</button>
+    <button class="tab" data-tab="tokens">Tokens &amp; gate</button>
+  </nav>
+
+  <section id="panel-config" class="panel">
+    <div class="card">
+      <div class="card-h"><h2>Project / archetype config</h2><span class="card-sub">git-tracked · you commit</span></div>
+      <div id="config-form" class="form"></div>
+      <div class="form-actions">
+        <button id="save-config" class="admin-btn">Validate &amp; save</button>
+        <span id="config-msg" class="form-msg"></span>
+      </div>
+    </div>
+  </section>
+
+  <section id="panel-connectors" class="panel" hidden>
+    <div class="card">
+      <div class="card-h"><h2>Connectors</h2><span class="card-sub">references in git · credentials local</span></div>
+      <div id="connectors-form" class="form"></div>
+      <div class="form-actions">
+        <button id="save-connectors" class="admin-btn">Validate &amp; save</button>
+        <span id="connectors-msg" class="form-msg"></span>
+      </div>
+    </div>
+  </section>
+
+  <section id="panel-tokens" class="panel" hidden>
+    <div class="card">
+      <div class="card-h"><h2>Tokens &amp; gate</h2><span class="card-sub">read-only · no secrets shown</span></div>
+      <div id="tokens-board" class="tokens-board"></div>
+    </div>
+  </section>
+</div>
+
+<script src="/static/admin.js"></script>
+</body>
+</html>

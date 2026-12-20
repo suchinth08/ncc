@@ -1,0 +1,87 @@
+/* ASH Admin Portal — reuses the Semantic tokens from styles.css */
+
+/* keep the [hidden] attribute authoritative over our display rules */
+[hidden] { display: none !important; }
+
+.admin-btn {
+  font: inherit; font-weight: 600; font-size: 13px;
+  color: #fff; background: var(--accent); border: 1px solid var(--accent);
+  border-radius: var(--radius-sm); padding: 9px 16px; cursor: pointer;
+  transition: background 0.15s;
+}
+.admin-btn:hover { background: var(--accent-hover); }
+.admin-btn.ghost { color: var(--muted); background: #fff; border-color: var(--line); }
+
+/* login */
+.login-wrap { display: grid; place-items: center; padding: 64px 16px; }
+.login-card {
+  width: 340px; max-width: 100%; background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md); padding: 26px 24px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.login-card h1 { margin: 0; font-size: 18px; font-weight: 800; }
+.login-sub { margin: 0; font-size: 12.5px; color: var(--muted); }
+.login-card input {
+  font: inherit; font-size: 14px; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2);
+}
+.login-card input:focus { outline: none; border-color: var(--accent-line); background: #fff; }
+.login-err { font-size: 12.5px; color: var(--red); }
+
+/* app shell */
+.admin-shell { padding: 20px 22px; max-width: 920px; }
+.tabs { display: flex; gap: 6px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
+.tab {
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--muted);
+  background: none; border: none; border-bottom: 2px solid transparent;
+  padding: 10px 14px; cursor: pointer; margin-bottom: -1px;
+}
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* forms */
+.form { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.frow { display: grid; grid-template-columns: 180px 1fr; align-items: center; gap: 12px; }
+.frow label { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.frow input {
+  font: inherit; font-size: 13px; padding: 8px 11px;
+  border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2);
+}
+.frow input:focus { outline: none; border-color: var(--accent-line); background: #fff; }
+.frow input:disabled { color: var(--faint); background: var(--line-soft); }
+.form-actions {
+  display: flex; align-items: center; gap: 14px;
+  padding: 14px 16px; border-top: 1px solid var(--line-soft);
+}
+.form-msg { font-size: 12.5px; color: var(--muted); }
+.form-msg.ok { color: var(--green); }
+.form-msg.err { color: var(--red); }
+.form-hint { font-size: 11.5px; color: var(--faint); margin-top: 2px; }
+
+/* status chips */
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+  border: 1px solid var(--line); color: var(--muted); background: var(--surface-2);
+}
+.chip i { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+.chip.on { color: var(--green); border-color: rgba(22,163,74,.4); background: var(--green-soft); }
+.chip.on i { background: var(--green); }
+.chip.off { color: var(--amber); border-color: rgba(217,119,6,.35); background: rgba(217,119,6,.08); }
+.chip.off i { background: var(--amber); }
+.chip.bad { color: var(--red); border-color: rgba(220,38,38,.4); background: var(--red-soft); }
+.chip.bad i { background: var(--red); }
+
+.cred-row { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.cred-name { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; color: var(--muted); }
+
+/* tokens board */
+.tokens-board { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.tok {
+  display: grid; grid-template-columns: 120px 1fr; gap: 10px; align-items: center;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius);
+}
+.tok-id { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--accent); font-weight: 600; }
+.tok-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.board-key { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--muted); }
