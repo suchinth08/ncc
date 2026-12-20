@@ -47,3 +47,19 @@ def test_cookie_holds_no_plaintext_secret(tmp_path, monkeypatch):
     monkeypatch.setenv("ASH_ADMIN_TOKEN", "super-secret-admin")
     cookie = A.issue_session(repo)
     assert "super-secret-admin" not in cookie
+
+
+def test_non_ascii_credential_round_trip(tmp_path, monkeypatch):
+    """A non-ASCII admin token must authenticate, not lock the admin out."""
+    repo = str(tmp_path)
+    pw = "p\u00e4ssw\u00f6rd-\u0440\u0443"  # non-ASCII token (umlauts + cyrillic)
+    monkeypatch.setenv("ASH_ADMIN_TOKEN", pw)
+    assert A.check_credential(repo, pw) is True       # must not raise TypeError
+    assert A.check_credential(repo, "wrong") is False  # must not raise
+
+
+def test_non_ascii_attempt_against_ascii_admin(tmp_path, monkeypatch):
+    """A non-ASCII login attempt returns a clean False, never a 500/TypeError."""
+    repo = str(tmp_path)
+    monkeypatch.setenv("ASH_ADMIN_TOKEN", "letmein")
+    assert A.check_credential(repo, "l\u00e9tmein") is False

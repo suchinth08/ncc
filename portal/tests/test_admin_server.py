@@ -87,3 +87,19 @@ def test_config_post_requires_auth(tmp_path, monkeypatch):
     monkeypatch.setenv("ASH_ADMIN_TOKEN", "pw")
     with running(str(tmp_path)) as port:
         assert _req(port, "POST", "/api/config", {"project": {}})[0] == 401
+
+
+def test_static_rejects_sibling_prefix_dir(tmp_path, monkeypatch):
+    """A sibling dir whose name starts with 'static' must not be served via
+    /static/.. — the prefix check needs a trailing separator."""
+    static = tmp_path / "static"
+    static.mkdir()
+    (static / "admin.html").write_text("<html></html>", encoding="utf-8")
+    evil = tmp_path / "static_evil"
+    evil.mkdir()
+    (evil / "leak.txt").write_text("SECRET", encoding="utf-8")
+    monkeypatch.setattr(admin_server, "STATIC", str(static))
+    with running(str(tmp_path)) as port:
+        status, data, _ = _req(port, "GET", "/static/../static_evil/leak.txt")
+        assert status == 404
+        assert "SECRET" not in data

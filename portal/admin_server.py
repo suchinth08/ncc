@@ -68,7 +68,10 @@ class AdminHandler(BaseHTTPRequestHandler):
 
     def _serve_static(self, rel, ctype=None):
         safe = os.path.normpath(os.path.join(STATIC, rel))
-        if not safe.startswith(STATIC) or not os.path.isfile(safe):
+        # trailing separator: 'portal/static' must not match a sibling like
+        # 'portal/static_evil'. normpath already collapses '..' back into STATIC.
+        if not (safe == STATIC or safe.startswith(STATIC + os.sep)) \
+                or not os.path.isfile(safe):
             return self._json(404, {"error": "not found"})
         ctype = ctype or _CTYPE.get(os.path.splitext(safe)[1], "application/octet-stream")
         with open(safe, "rb") as fh:
