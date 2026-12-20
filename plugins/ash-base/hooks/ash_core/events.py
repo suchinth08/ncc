@@ -77,6 +77,45 @@ def emit(cwd, trace, etype, **fields):
         pass
 
 
+def _registry_path(cwd):
+    return os.path.join(L.ash_dir(cwd), "agents.json")
+
+
+def register_agent(cwd, agent_id, agent):
+    """Remember which ASH subagent an `agentId` belongs to.
+
+    Claude Code identifies a running subagent by agent_id (SubagentStop and
+    in-subagent tool hooks carry it; `agent_type` can be empty), and tells us
+    the id only in the launch response, so record the pairing there."""
+    if not agent_id or not agent:
+        return
+    import json
+    try:
+        try:
+            with open(_registry_path(cwd), "r", encoding="utf-8") as fh:
+                reg = json.load(fh)
+        except (OSError, ValueError):
+            reg = {}
+        reg[str(agent_id)] = agent
+        os.makedirs(L.ash_dir(cwd), exist_ok=True)
+        with open(_registry_path(cwd), "w", encoding="utf-8") as fh:
+            json.dump(reg, fh, sort_keys=True)
+    except Exception:
+        pass
+
+
+def lookup_agent(cwd, agent_id):
+    """Bare agent name registered for `agent_id`, or ''."""
+    if not agent_id:
+        return ""
+    import json
+    try:
+        with open(_registry_path(cwd), "r", encoding="utf-8") as fh:
+            return (json.load(fh) or {}).get(str(agent_id), "")
+    except (OSError, ValueError):
+        return ""
+
+
 def last_status(cwd, trace, etype, agent):
     """Status of the most recent `etype` event for `agent` in this trace's
     stream ('' if none). Lets the done-emitters be idempotent."""

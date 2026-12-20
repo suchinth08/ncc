@@ -230,3 +230,51 @@ def test_hook_debug_only_when_marker_exists(repo):
     _run("event_emitter.py", payload)
     rec = json.loads((repo / ".ash" / "hook-debug.jsonl").read_text().splitlines()[0])
     assert rec["tool_name"] == "Agent" and rec["response_type"] == "str"
+
+
+# ---- payload shapes observed from a live Claude Code run (hook-debug) -------
+LAUNCH = {"isAsync": True, "status": "async_launched", "agentId": "a974a8b7d120164ee",
+          "description": "Evaluate"}
+
+
+def _launch(repo, agent="ash-subagents:evaluator", agent_id="a974a8b7d120164ee"):
+    _run("event_emitter.py", {"cwd": str(repo), "tool_name": "Agent",
+                              "tool_input": {"subagent_type": agent},
+                              "tool_response": dict(LAUNCH, agentId=agent_id)})
+
+
+def test_launch_registers_agent_id_and_emits_no_done(repo):
+    _launch(repo)
+    assert _events(repo) == []
+    reg = json.load(open(repo / ".ash" / "agents.json"))
+    assert reg == {"a974a8b7d120164ee": "evaluator"}
+
+
+def test_subagent_stop_with_empty_agent_type_resolved_by_agent_id(repo):
+    _launch(repo)
+    _run("event_emitter.py", {"cwd": str(repo), "hook_event_name": "SubagentStop",
+                              "agent_type": "", "agent_id": "a974a8b7d120164ee"})
+    evs = _events(repo)
+    assert [(e["type"], e["status"]) for e in evs] == [("subagent", "done"), ("phase", "done")]
+    assert evs[1]["name"] == "evaluate"
+
+
+def test_subagent_stop_for_unknown_agent_is_ignored(repo):
+    _run("event_emitter.py", {"cwd": str(repo), "hook_event_name": "SubagentStop",
+                              "agent_type": "", "agent_id": "someone-else"})
+    assert _events(repo) == []
+
+
+def test_guard_identifies_test_agent_by_agent_id(repo):
+    _launch(repo, "ash-subagents:test", "t1")
+    payload = {"cwd": str(repo), "tool_name": "Write", "agent_type": "", "agent_id": "t1",
+               "tool_input": {"file_path": str(repo / "src" / "m.py")}}
+    assert _run("tdd_guard.py", payload).returncode == 2
+    payload["tool_input"]["file_path"] = str(repo / "tests" / "t.py")
+    assert _run("tdd_guard.py", payload).returncode == 0
+
+
+def test_guard_ignores_unregistered_agent_id(repo):
+    payload = {"cwd": str(repo), "tool_name": "Write", "agent_type": "", "agent_id": "zzz",
+               "tool_input": {"file_path": str(repo / "src" / "m.py")}}
+    assert _run("tdd_guard.py", payload).returncode == 0

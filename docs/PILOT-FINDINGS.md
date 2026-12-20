@@ -15,7 +15,7 @@ Severity: **S1** breaks governance or audit guarantees · **S2** blocks or slows
 - **Impact:** the Citizen Portal timeline and the audit trail miss every phase. Confirmed by the user: "status not moving in user portal yet".
 - **Fix:** match both `Task|Agent` in `hooks.json`, `event_emitter.py` and `subagent_pre.py`. Add a test that replays a dispatch payload with each tool name.
 
-### F-02 Edit-scope guard (SoD) is a no-op for subagents (fixed on branch, UNVERIFIED live: relies on Claude Code sending `agent_type` in the hook payload; verify after reload)
+### F-02 Edit-scope guard (SoD) is a no-op for subagents (fixed on branch, UNVERIFIED live: `agent_type` is empty for plugin agents in `SubagentStop`, so the guard now also resolves the role from the registered `agent_id`; whether PreToolUse edits carry `agent_id` is still to be confirmed from hook-debug)
 - **Cause (code read):** `tdd_guard.py:48` reads `ASH_ROLE` from the hook process's own environment. The skill says to `export ASH_ROLE=...` in Bash, but each Bash call is its own shell and the hook runs in the Claude Code process, so the export never reaches it. The guard returns early when no role is set.
 - **Observed:** the test agent happened to edit only `tests/`, and the build agent only `src/`. That was obedience to its prompt, not enforcement.
 - **Fix:** derive the role from the dispatched subagent (`subagent_type`, e.g. `ash-subagents:test`) recorded by `subagent_pre.py` into a per-trace state file the guard reads, not from an env var. Add a test where a "test" agent tries to write `src/`.
@@ -66,7 +66,9 @@ Severity: **S1** breaks governance or audit guarantees · **S2** blocks or slows
 ### F-19 `done` fired at launch for background agents (fixed, live check pending)
 - A background `Agent` call returns as soon as the agent is launched, so the PostToolUse hook emitted `phase done` about 0.1 s after `start`.
 - **Fix:** skip `done` when the response is "Async agent launched"; emit `done` from a new `SubagentStop` hook, idempotently (one `done` per dispatch).
-- **Unverified:** whether Claude Code's `SubagentStop` payload carries `agent_type`. If it doesn't, background phases will stay "running" in the portal.
+- **Observed live (hook-debug, 0.1.3):** a background launch returns `{"isAsync": true, "status": "async_launched", "agentId": "..."}` (a dict, not text), so 0.1.2's string check missed it. `SubagentStop` carries `agent_id` but `agent_type` is **empty**.
+- **Fix (0.1.4):** record `agentId -> agent` from the launch response in `.ash/agents.json`; `SubagentStop` resolves the agent by `agent_id`.
+- **Still unverified:** that `SubagentStop` fires for ASH agents at their real completion (confirm with the next dispatch).
 
 ## S3: friction
 

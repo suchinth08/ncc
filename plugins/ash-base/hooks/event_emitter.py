@@ -11,6 +11,7 @@ panels the demo does, with no reliance on the model remembering to log.
 No payloads, no PII — counts, ids, and short messages only."""
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -90,12 +91,23 @@ def _handle_task(cwd, tid, tool_input, data=None):
     # A background agent's tool call returns the moment it is launched, not when
     # it finishes: "done" for those comes from the SubagentStop hook.
     if _is_async_launch(data or {}):
+        E.register_agent(cwd, _launch_agent_id(data or {}), agent)
         return
     _emit_done(cwd, tid, agent)
 
 
+def _launch_agent_id(data):
+    """agentId from a background-launch response (dict or JSON/text)."""
+    resp = data.get("tool_response")
+    if isinstance(resp, dict) and resp.get("agentId"):
+        return str(resp["agentId"])
+    m = re.search(r'agentId["\s:=]+([A-Za-z0-9_-]+)', _response_text(data))
+    return m.group(1) if m else ""
+
+
 def _handle_subagent_stop(cwd, tid, data):
-    _emit_done(cwd, tid, E.agent_key(data.get("agent_type")))
+    agent = E.agent_key(data.get("agent_type")) or E.lookup_agent(cwd, data.get("agent_id"))
+    _emit_done(cwd, tid, agent)
 
 
 def _handle_bash(cwd, tid, tool_input, data):
