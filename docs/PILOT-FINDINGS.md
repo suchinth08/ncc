@@ -80,6 +80,12 @@ Severity: **S1** breaks governance or audit guarantees · **S2** blocks or slows
 - **F-17 `DOD.b` (mutation) has no AC mapping**, so story-coverage reports it unmapped even though the spec calls it advisory.
 - **F-18 Spec-writer overwrote `spec/KAN-1.md` with a placeholder** mid-run, then recovered. Writes to the spec should be append-safe or versioned.
 
+### F-20 Memory, code map and "prove reload" were claimed but did not exist (fixed in 0.1.5)
+- **Observed:** `planner.md`, `blueprint/SKILL.md` and `maintain.md` referred to a "code graph", the SOX rule S6 to a "memory store", and `maintain` to proving "reload". None existed. A new session only got the ledger (story, status, ACs); `decisions` was always empty; phase outcomes, the last test run and the baseline were lost.
+- **Fix:** `ash_core/memory.py` appends each finished phase's summary (from `SubagentStop`) to `.ash/memory/<TRACE>.md`, scrubbed and capped, labelled auto-captured and not PO-approved. `ash_core/codemap.py` builds `.ash/graph.json` (modules, symbols, imports, tests, and AC to test to module links from `# AC:` markers; lists ACs without tests). `ash_core/status.py` summarises phases and the last full test run from the event stream. `sessionstart_loader.build_context` injects all of it. `ash_core/reload_check.py` simulates a fresh session and fails if recorded state would not reach it. Instruction files now point at these.
+- **Check:** run against KAN-1 from the parent folder: PASS; 4 ACs linked to 38 statements.
+- **Not done:** the code map is Python-only and not refreshed automatically; memory capture depends on `SubagentStop` carrying `agent_type` or `agent_id`.
+
 ## Suggested fix order
 1. F-01 and F-02: the audit trail and SoD must work before anything else is trusted.
 2. F-04 and F-05: stop the ledger being wiped, and take ACs from Jira.

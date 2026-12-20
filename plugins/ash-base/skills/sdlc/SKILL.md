@@ -41,7 +41,18 @@ separation of duties is enforced without any environment variable.
 **Brownfield (existing code):** run the `maintain` baseline *before*
 spec-writer, and hand its characterization results to spec-writer, so each
 spec statement is labelled "already true" or "currently failing" from a real
-run and not from reading the code.
+run and not from reading the code. Before planning, build the code map:
+`python <ash-base>/hooks/ash_core/codemap.py --repo . --write` (modules,
+symbols, tests, and the AC → test → module links in `.ash/graph.json`).
+
+**Memory.** Each finished phase's summary is appended automatically to
+`.ash/memory/<TRACE>.md` (scrubbed, capped, *not* PO-approved) and a fresh
+session is given the story, phase status, last full test run and recent notes
+at start. To prove a session can be resumed, run
+`python <ash-base>/hooks/ash_core/reload_check.py --repo .` — it fails if
+anything recorded on disk would not reach a new session. Record rulings that
+matter (a deviation, a waiver, a PO answer) with the `note` event below so
+they survive too.
 
 1. **planner** — scope the work: ACs → one task, test-first. (phase `plan`)
 2. **spec-writer** — pin each AC to concrete assertions. (phase `spec`)

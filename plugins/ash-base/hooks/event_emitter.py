@@ -15,7 +15,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ash_core import events as E, trace as T, ledger as L  # noqa: E402
+from ash_core import events as E, trace as T, ledger as L, memory as M  # noqa: E402
 
 
 def _response_text(data):
@@ -108,6 +108,10 @@ def _launch_agent_id(data):
 def _handle_subagent_stop(cwd, tid, data):
     agent = E.agent_key(data.get("agent_type")) or E.lookup_agent(cwd, data.get("agent_id"))
     _emit_done(cwd, tid, agent)
+    phase = E.phase_for_agent(agent)
+    if phase:
+        # keep what the phase concluded, so a fresh session can pick up the story
+        M.append_phase(cwd, tid, agent, phase, data.get("last_assistant_message"))
 
 
 def _handle_bash(cwd, tid, tool_input, data):

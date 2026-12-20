@@ -11,7 +11,7 @@ Applies when `compliance_class: non-gxp` and `control_baseline: sox-gdpr`. "Non-
 | S3 | **Test-first evidence** — every AC proven RED before GREEN | `test`/`build` agents + evaluator; captured in the ledger |
 | S4 | **Story coverage** — every AC has a passing test | `evaluator` gate |
 | S5 | **Regression safety** — full suite green at merge | `evaluator` gate |
-| S6 | **No PII** — synthetic/masked data only; no personal data in prompts, tests, fixtures, or the memory store | data-classification + scrub before prompt/memory writes; synthetic fixtures only |
+| S6 | **No PII** — synthetic/masked data only; no personal data in prompts, tests, fixtures, or the phase memory (`.ash/memory/`) | the memory writer scrubs tokens, e-mail addresses and ID-like numbers and caps each entry; synthetic fixtures only |
 | S7 | **Attributable audit** — every gate decision and agent action recorded, time-stamped, attributed to the supervising human | event stream + ledger (pilot: git; enterprise: WORM) |
 | S8 | **Qualified approver for deploy** — a competent human, never the requesting citizen, approves release | portal deploy gate + CI/CD |
 

@@ -14,7 +14,7 @@ Emit a blueprint the user approves **before** anything is provisioned or run. Ke
 2. **Read the lockfiles** named in `provisioning.packages_from` (e.g. `requirements.txt`, `pyproject.toml`, `pom.xml`). List the actual packages/versions that will be installed. **Do not guess** — if a file is missing, say so and stop.
 3. **Resolve the subagents** for the active role from `roles` (e.g. `developer: [planner, spec-writer, test, build, evaluator, ai-reviewer, maintain]`). State which run and in what order (test before build).
 4. **State the sandbox** from `sandbox:` (`native` = Claude Code's sandbox, synthetic data only; `hardened-fleet` = the enterprise ephemeral fleet).
-5. **Design & code structure**: propose the modules/files for this item, grounded in the archetype and (for brownfield) the existing code graph. This is the one narrative part.
+5. **Design & code structure**: propose the modules/files for this item, grounded in the archetype and (for brownfield) the code map in `.ash/graph.json` (build it with `python <ash-base>/hooks/ash_core/codemap.py --repo . --write`). This is the one narrative part.
 
 ## Output (render this)
 
