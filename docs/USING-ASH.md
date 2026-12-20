@@ -112,6 +112,26 @@ and sandbox runs.
 
 ---
 
+## 4b. Run the Admin Portal (manage config)
+
+Where the Citizen Portal *reads* the event stream, the **Admin Portal** lets a
+developer *manage* their project's config, connector references, and token/gate
+status — behind a single admin login, with secrets kept out of git.
+
+```powershell
+$env:ASH_ADMIN_TOKEN = "<a strong admin credential>"
+python portal/admin_server.py --repo C:/path/to/your/project --port 8790
+```
+
+Open **http://127.0.0.1:8790** and sign in. Localhost-only; fails closed with no
+`ASH_ADMIN_TOKEN` set. It edits the git-tracked config (`.ash/project.json`,
+`.ash/connectors.json`) — **you** commit it through the gate — and shows
+token/credential **status only**, never a secret value. Secrets live in your env
+or the git-ignored `.ash.local/`. Details in
+[`../portal/ADMIN.md`](../portal/ADMIN.md).
+
+---
+
 ## 5. Load the ASH pane mod (in-editor view)
 
 The pane mod renders the lifecycle inside Claude Code itself. It is a TSX hooks
