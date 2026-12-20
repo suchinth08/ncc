@@ -197,3 +197,36 @@ def test_hooks_json_registers_subagent_stop():
     cfg = json.load(open(os.path.join(HOOKS, "hooks.json")))
     cmds = [h["args"][0] for m in cfg["hooks"]["SubagentStop"] for h in m["hooks"]]
     assert any(c.endswith("event_emitter.py") for c in cmds)
+
+
+@pytest.mark.parametrize("response", [
+    "Async agent launched successfully. agentId: x",
+    {"content": [{"type": "text", "text": "Async agent launched successfully."}]},
+    [{"type": "text", "text": "Async agent launched successfully."}],
+    {"status": "async_launched", "agentId": "x"},
+])
+def test_background_launch_detected_in_any_response_shape(repo, response):
+    _run("event_emitter.py", {"cwd": str(repo), "tool_name": "Agent",
+                              "tool_input": {"subagent_type": "ash-subagents:planner"},
+                              "tool_response": response})
+    assert _events(repo) == []
+
+
+def test_run_in_background_flag_skips_done(repo):
+    _run("event_emitter.py", {"cwd": str(repo), "tool_name": "Agent",
+                              "tool_input": {"subagent_type": "ash-subagents:planner",
+                                             "run_in_background": True},
+                              "tool_response": "ok"})
+    assert _events(repo) == []
+
+
+def test_hook_debug_only_when_marker_exists(repo):
+    payload = {"cwd": str(repo), "tool_name": "Agent",
+               "tool_input": {"subagent_type": "ash-subagents:planner"},
+               "tool_response": "done"}
+    _run("event_emitter.py", payload)
+    assert not (repo / ".ash" / "hook-debug.jsonl").exists()
+    (repo / ".ash" / "hook-debug").write_text("")
+    _run("event_emitter.py", payload)
+    rec = json.loads((repo / ".ash" / "hook-debug.jsonl").read_text().splitlines()[0])
+    assert rec["tool_name"] == "Agent" and rec["response_type"] == "str"
